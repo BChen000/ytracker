@@ -36,6 +36,7 @@ ANALYTICS_RETRY = 3_600_000
 DAY_MS = 86_400_000
 TREND_STEP = 2 * 3_600_000
 VLC_MAX = 3_000
+MISSING_KEEP = 7 * 86_400_000
 METRICS = ['views', 'engagedViews', 'estimatedMinutesWatched', 'averageViewDuration', 'averageViewPercentage',
            'likes', 'comments', 'shares', 'subscribersGained', 'subscribersLost']
 TABLE_COLS = {
@@ -715,10 +716,6 @@ def record_channel(query, store, seeds):
     c = fetch_channel(query)
     sn, st = c.get('snippet') or {}, c.get('statistics') or {}
     uploads = ((c.get('contentDetails') or {}).get('relatedPlaylists') or {}).get('uploads') or 'UU' + c['id'][2:]
-    ids = fetch_uploads(uploads)
-    videos = []
-    for i in range(0, len(ids), 50):
-        videos += api('videos', part='snippet,statistics,contentDetails', id=','.join(ids[i:i + 50])).get('items', [])
 
     path = os.path.join(store, 'data', c['id'] + '.json')
     data = load(path)
@@ -733,6 +730,15 @@ def record_channel(query, store, seeds):
     tops = load_tops(data, stream)
     for mark, seed, seed_path in seeds.get(c['id'], []):
         merge_seed(state, mark, seed, seed_path)
+
+    ids = fetch_uploads(uploads)
+    listed = set(ids)
+    extra = {vid for vid, x in tops.items() if vid not in listed and NOW - x[1] <= MISSING_KEEP}
+    ids += sorted(extra)
+    videos = []
+    for i in range(0, len(ids), 50):
+        videos += api('videos', part='snippet,statistics,contentDetails,status', id=','.join(ids[i:i + 50])).get('items', [])
+    videos = [it for it in videos if it['id'] not in extra or (it.get('status') or {}).get('privacyStatus') == 'public']
 
     Hc = state['hourly']['views']
     rows, total, likes, comments, gains = [], 0, 0, 0, []
@@ -807,7 +813,8 @@ def record_channel(query, store, seeds):
         age = (NOW - published[vid]) / 1000 if published.get(vid) else LAUNCH_MAX + 1
         vh[vid] = retire(pts) if age > LAUNCH_MAX else pts
 
-    recent = sorted(published, key=lambda v: published[v], reverse=True)[:VH_VIDEOS]
+    gone = sorted(vid for vid, x in tops.items() if vid not in published and NOW - x[1] <= MISSING_KEEP)
+    recent = sorted(published, key=lambda v: published[v], reverse=True)[:VH_VIDEOS] + gone
     vhour = {}
     for vid in recent:
         H = state['vhour'].get(vid)
@@ -844,13 +851,13 @@ def record_channel(query, store, seeds):
         'studioMin': sorted([t, v] for t, v in found['minutes'].items()),
         'seedStudio': sorted([hs, v] for hs, v in state['seed_studio'].items()),
         'seeds': state['seeds'],
-        'top': {vid: tops[vid] for vid in published if vid in tops},
+        'top': {vid: tops[vid] for vid in [*published, *gone] if vid in tops},
         'vh': vh,
         'vhour': vhour,
         'vstats': {vid: snaps for vid, snaps in state['vstats'].items() if vid in published},
         'vstatsSeen': state['vstats_seen'],
         'vtotal': state['vtotal'],
-        'vlc': {vid: thin_changes(state['vlc'][vid])[-VLC_MAX:] for vid in published if vid in state['vlc']},
+        'vlc': {vid: thin_changes(state['vlc'][vid])[-VLC_MAX:] for vid in [*published, *gone] if vid in state['vlc']},
         'statHist': thin_changes(state['stat_hist']),
     }
     if analytics:
