@@ -47,9 +47,9 @@ IG_REEL = IG_MEDIA + ['ig_reels_avg_watch_time', 'ig_reels_video_view_total_time
 IG_DAY = ['views', 'reach', 'accounts_engaged', 'total_interactions', 'likes', 'comments', 'shares', 'saves', 'replies', 'reposts', 'profile_links_taps', 'follows_and_unfollows']
 IG_NAMES = {'saved': 'saves', 'total_interactions': 'interactions', 'ig_reels_avg_watch_time': 'avg_watch_s', 'ig_reels_video_view_total_time': 'total_watch_s', 'reels_skip_rate': 'skip_pct'}
 FB_REEL = ['blue_reels_play_count', 'fb_reels_replay_count', 'fb_reels_total_plays', 'post_impressions_unique', 'post_video_avg_time_watched', 'post_video_view_time', 'post_video_followers',
-           'post_video_likes_by_reaction_type', 'post_video_social_actions', 'post_video_retention_graph', 'creator_monetization_qualified_views']
+           'post_video_likes_by_reaction_type', 'post_video_social_actions', 'post_video_retention_graph', 'creator_monetization_qualified_views', 'total_video_ad_break_earnings', 'total_video_ad_break_ad_cpm']
 FB_NAMES = {'blue_reels_play_count': 'views', 'fb_reels_replay_count': 'replays', 'fb_reels_total_plays': 'plays_with_replays', 'post_impressions_unique': 'reach', 'post_video_avg_time_watched': 'avg_watch_s',
-            'post_video_view_time': 'total_watch_s', 'post_video_followers': 'follows', 'creator_monetization_qualified_views': 'qualified_views'}
+            'post_video_view_time': 'total_watch_s', 'post_video_followers': 'follows', 'creator_monetization_qualified_views': 'qualified_views', 'total_video_ad_break_earnings': 'earnings', 'total_video_ad_break_ad_cpm': 'cpm'}
 TT_DISPLAY = 'id,title,video_description,create_time,cover_image_url,share_url,duration,view_count,like_count,comment_count,share_count'
 TT_BASIC = ['item_id', 'media_type', 'create_time', 'caption', 'share_url', 'thumbnail_url', 'video_duration', 'video_views', 'likes', 'comments', 'shares', 'favorites', 'reach']
 TT_DEEP = ['total_time_watched', 'average_time_watched', 'full_video_watched_rate', 'new_followers', 'profile_views', 'video_view_retention', 'engagement_likes', 'impression_sources', 'audience_genders',
@@ -61,6 +61,8 @@ TT_WHO = ['username', 'display_name', 'profile_image', 'followers_count', 'total
 YT_VIDEO = ['views', 'engagedViews', 'estimatedMinutesWatched', 'averageViewDuration', 'averageViewPercentage', 'likes', 'comments', 'shares', 'subscribersGained', 'subscribersLost', 'videosAddedToPlaylists']
 YT_NAMES = {'engagedViews': 'engaged_views', 'estimatedMinutesWatched': 'total_watch_s', 'averageViewDuration': 'avg_watch_s', 'averageViewPercentage': 'avg_watch_pct', 'subscribersGained': 'follows',
             'subscribersLost': 'unfollows', 'videosAddedToPlaylists': 'playlist_adds'}
+YT_PAID = {'estimatedRevenue': 'earnings', 'cpm': 'cpm', 'monetizedPlaybacks': 'monetized'}
+YT_PAY = list(YT_PAID)
 YT_MONEY = ['estimatedRevenue', 'estimatedAdRevenue', 'grossRevenue', 'cpm', 'playbackBasedCpm', 'monetizedPlaybacks', 'adImpressions']
 
 
@@ -395,7 +397,7 @@ def pull_facebook(tok, old, P):
             if e.auth or e.limit:
                 break
             continue
-        fine = {FB_NAMES[n]: round(x / 1000, 2) if n in ('post_video_avg_time_watched', 'post_video_view_time') else x for n, x in got.items() if n in FB_NAMES and num(x) is not None}
+        fine = {FB_NAMES[n]: round(x / 1000, 2) if n in ('post_video_avg_time_watched', 'post_video_view_time') else round(x / 100, 4) if 'ad_break' in n else x for n, x in got.items() if n in FB_NAMES and num(x) is not None}
         for n, name in (('post_video_likes_by_reaction_type', 'reactions'), ('post_video_social_actions', 'actions')):
             if isinstance(got.get(n), dict):
                 fine[name] = got[n]
@@ -604,10 +606,19 @@ def pull_youtube(tok, store, P):
             group = videos[i:i + 200]
             rows, body = fit(tok, P, 'video', YT_VIDEO, '2005-02-14', today, dimensions='video', filters='video==' + ','.join(v[0] for v in group), maxResults=200, sort='-views')
             raw('youtube', f'videos {i}', body)
-            got = {x['video']: x for x in rows}
+            got, pay = {x['video']: x for x in rows}, {}
+            if (P['skip'].get('pay') or [0])[0] < NOW:
+                try:
+                    rows, body = report(tok, YT_PAY, '2005-02-14', today, dimensions='video', filters='video==' + ','.join(v[0] for v in group), maxResults=200, sort='-estimatedRevenue')
+                    pay = {x['video']: {YT_PAID[k]: v for k, v in x.items() if k in YT_PAID and num(v) is not None} for x in rows}
+                    raw('youtube', f'video earnings {i}', body)
+                except ApiError as e:
+                    if e.limit or e.code == 401:
+                        raise
+                    P['skip']['pay'] = [NOW + 7 * DAY, str(e)[:160]]
             for vid, born in group:
                 x = got.get(vid)
-                values = {YT_NAMES.get(k, k): v * 60 if k == 'estimatedMinutesWatched' else v for k, v in (x or {}).items() if k != 'video' and num(v) is not None}
+                values = {YT_NAMES.get(k, k): v * 60 if k == 'estimatedMinutesWatched' else v for k, v in (x or {}).items() if k != 'video' and num(v) is not None} | pay.get(vid, {})
                 keep(P['posts'].setdefault(vid, {}), born, values, {} if x else {'all': ['delayed' if NOW - born < 4 * DAY else 'missing', 'YouTube Analytics runs about 2 to 3 days behind']})
         month = {'start': day(-29), 'end': today}
         for name, metrics, more in (
