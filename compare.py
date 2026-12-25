@@ -8,51 +8,13 @@ import re
 import statistics
 import sys
 import time
-from datetime import datetime
-from zoneinfo import ZoneInfo
 
 NOW = int(os.environ.get('RECORDER_NOW_MS') or time.time() * 1000)
-TZ = ZoneInfo(os.environ.get('TZ_NAME') or 'America/New_York')
 HOUR = 3_600_000
 MARKS = [('1h', 1), ('6h', 6), ('24h', 24), ('72h', 72), ('7d', 168), ('14d', 336), ('30d', 720)]
 NEAR = 30
 NEAR_MIN = 8
 PLATFORMS = ['youtube', 'instagram', 'facebook', 'tiktok', 'x', 'snapchat']
-SONGS = {
-    'Christmas': ['jingle bells', 'silent night', 'merry christmas', 'deck the halls', 'carol of the bells', 'joy to the world', 'first noel', 'christmas tree', 'angels we have', 'hark', 'manger', 'god rest', 'wenceslas', 'o come', 'housetop', 'twelve days', 'ding dong'],
-    'Nursery': ['twinkle', 'old macdonald', 'mary had', 'frère jacques', 'frere jacques', 'row your boat', 'row row', 'itsy bitsy', 'three blind mice', 'london bridge', 'baa baa', 'pop goes', 'wheels on the bus', 'hot cross buns', 'this old man', 'abc song', 'yankee doodle', 'skip to my lou', 'farmer in the dell', 'happy birthday'],
-    'Classical': ['für elise', 'fur elise', 'canon in d', 'ode to joy', 'mozart', 'kleine nachtmusik', 'turkish march', 'swan lake', 'blue danube', 'vivaldi', 'habanera', 'minuet', 'gymnop', 'william tell', 'greensleeves', 'brahms'],
-    'Folk': ['susanna', 'amazing grace', 'my bonnie', 'the entertainer', 'korobeiniki'],
-}
-FORMATS = [
-    ('Last one left', r'\blast\b.*\b(left|wins?|on the table|standing|spinning)|outlasts|who survives|every round the marbles|marbles double'),
-    ('Marble stairs', r'stair|\bsteps?\b|\bhop(s|ping)?\b|terrace|slalom|stepping stones'),
-    ('Spiral or tower', r'spiral|helix|tower|zig-?zag'),
-    ('Instrument', r'xylophone|piano|music box|organ|jukebox|cannon|\bbells? played'),
-    ('Explainer', r'explained|\bwhy\b|\brule\b|average|pythagoras|odd or even|sort|entropy|percent|is the same as|flipped a coin|in minecraft|start saving'),
-    ('Race or game', r'\brace|red light|hide and seek|musical chairs|olympics|grand prix|wins\b|winner|closest|which (lane|ramp|marble|side|path|bin|glass)|pick (one|your)|will (it|this)|how many|red or blue|round \d|stay inside|(spins|be) last|heavier|should win'),
-    ('Builds a picture', r'\b(make|makes|made|build|builds|wrap|become)\b'),
-    ('Fills or drains', r'hourglass|falls? last|\bfill|drain|void|\brain'),
-    ('Squishy or smash', r'squish|smash|crack|blanket|solid'),
-    ('Plays a song', r'play(s|ed|ing)?\b|song|melod|carol|bells|sing'),
-]
-HOOKS = [
-    ('It escalates', r'every (round|jump|bounce|step)|gets? (faster|bigger|longer)|double|but it|disappear|crumble|until'),
-    ('One vs many', r'\bvs\b'),
-    ('Pick or guess', r'pick|guess|can you|name this|i bet|which'),
-    ('Winner at the end', r'\bwins?\b|\blast\b|who survives'),
-    ('Asks a question', r'\?'),
-]
-PAYOFFS = [
-    ('Someone wins', r'\bwins?\b|winner|\blast\b.*left|who survives|outlasts'),
-    ('Colors change', r'turn(s)?\b|paint|chang(e|es|ing) color|rainbow|gold'),
-    ('Picture appears', r'\b(make|makes|made|build|builds|wrap|become)\b'),
-    ('An answer', r'explained|\bwhy\b|\?'),
-]
-LOOKS = [
-    ('Glass', r'glass|crystal'), ('Glow or neon', r'glow|neon|lights? out|in the dark|midnight'), ('Metal or gold', r'gold|steel|silver|chrome|metal'),
-    ('Candy', r'candy|gum|peppermint|mint'), ('Wood', r'wood'), ('Rainbow', r'rainbow|colou?rs?\b'), ('Christmas', r'christmas|ornament|snow|red vs green|tree'),
-]
 
 
 def num(x):
@@ -135,32 +97,6 @@ def words(text):
     text = re.sub(r'#\w+', ' ', (text or '').lower())
     drop = {'marble', 'marbles', 'play', 'plays', 'played', 'playing', 'the', 'and', 'with', 'but', 'its', 'for', 'this', 'that', 'one', 'can', 'you', 'little', 'by', 'on', 'of', 'in', 'to', 'it', 'is', 'as', 'a', 'an', 'vs', 'song', 'high'}
     return {w for w in re.findall(r"[\wäöüéèê]+", text.replace("'", '')) if len(w) > 1 and w not in drop}
-
-
-def first(rules, text, other):
-    return next((name for name, rx in rules if re.search(rx, text)), other)
-
-
-def auto_tags(title, dur, born):
-    t = re.sub(r'#\w+', ' ', (title or '').lower())
-    counts = [int(x.replace(',', '')) for x in re.findall(r'(\d[\d,]*)\s+(?:\w+\s+){0,2}marbles?\b', t)] + [int(x.replace(',', '')) for x in re.findall(r'(\d[\d,]*)\s+colors', t)]
-    n = max(counts) if counts else None
-    song = next((k for k, names in SONGS.items() if any(s in t for s in names)), None)
-    out = {
-        'format': first(FORMATS, t, 'Plays a song' if song else 'Other'),
-        'hook': first(HOOKS, t, 'Says what happens'),
-        'payoff': first(PAYOFFS, t, 'Song finishes' if song else 'Other'),
-        'music': song or 'None named',
-        'look': first(LOOKS, t, 'Not in the title'),
-        'marbles': 'Not in the title' if n is None else '1 to 8' if n <= 8 else '9 to 30' if n <= 30 else '31 to 150' if n <= 150 else 'Over 150',
-    }
-    if num(dur):
-        out['length'] = 'Under 15s' if dur < 15 else '15 to 25s' if dur < 25 else '25 to 35s' if dur < 35 else '35 to 60s' if dur <= 60 else 'Over 60s'
-    if born:
-        d = datetime.fromtimestamp(born / 1000, TZ)
-        out['posted'] = ['Midnight to 6am', '6am to noon', 'Noon to 6pm', '6pm to midnight'][d.hour // 6]
-        out['day'] = d.strftime('%A')
-    return out
 
 
 def code(platform, v):
@@ -280,7 +216,6 @@ def main():
     store = sys.argv[1]
     brands = load('brands.json', {}).get('brands') or []
     fixed = load('links.json', {}).get('links') or []
-    mine = load('tags.json', {}).get('tags') or {}
     path = os.path.join(store, 'content.json')
     old = load(path, {}).get('items') or []
     posts = gather(store, brands)
@@ -307,11 +242,8 @@ def main():
         if not here:
             continue
         main_post = next((p for p in here if p['p'] == 'youtube'), min(here, key=lambda p: p['t'] or 0))
-        auto = auto_tags(main_post['title'], main_post['dur'], main_post['t'])
-        own = next((mine[k] for k in [g['id'], *g['keys']] if k in mine), {})
         items.append({
             'id': g['id'], 'how': g['how'], 'brand': main_post['brand'], 'title': main_post['title'], 'thumb': main_post['thumb'], 't': main_post['t'], 'dur': main_post['dur'],
-            'tags': {**auto, **own}, 'yours': sorted(own),
             'posts': {p['p']: {'k': k.split(':', 1)[1], 'id': p['id'], 'u': p['url'], 't': p['t'], 'n': p['n'], 'm': p['m'], 'r': p.get('r') or {}} for k in g['keys'] if k in posts for p in [posts[k]]},
         })
     items.sort(key=lambda x: -(x['t'] or 0))
