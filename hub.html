@@ -4,14 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>All channels</title>
+<title>All platforms</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231a1a19'/%3E%3Cpath d='M7 22l6-7 5 3 7-9' fill='none' stroke='%2300c805' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <style>
-:root { color-scheme: light; --page: #fff; --surface: #fff; --raised: #f2f2f1; --text: #0a0a0a; --text-2: #5b5b58; --muted: #73736f; --grid: #efefed; --border: rgba(10,10,10,.1); --good: #00873c; --bad: #d6311b; --youtube: #2a78d6; --instagram: #e87ba4; --tiktok: #eda100; }
-@media (prefers-color-scheme: dark) { :root { color-scheme: dark; --page: #000; --surface: #0e0e0e; --raised: #1b1b1b; --text: #fff; --text-2: #a8a8a4; --muted: #84847f; --grid: #191919; --border: rgba(255,255,255,.12); --good: #00c805; --bad: #ff5000; --youtube: #3987e5; --instagram: #d55181; --tiktok: #c98500; } }
+:root { color-scheme: light; --page: #fff; --surface: #fff; --raised: #f2f2f1; --text: #0a0a0a; --text-2: #5b5b58; --muted: #73736f; --grid: #efefed; --border: rgba(10,10,10,.1); --good: #00873c; --bad: #d6311b; --youtube: #2a78d6; --instagram: #e87ba4; --tiktok: #eda100; --facebook: #73736f; }
+@media (prefers-color-scheme: dark) { :root { color-scheme: dark; --page: #000; --surface: #0e0e0e; --raised: #1b1b1b; --text: #fff; --text-2: #a8a8a4; --muted: #84847f; --grid: #191919; --border: rgba(255,255,255,.12); --good: #00c805; --bad: #ff5000; --youtube: #3987e5; --instagram: #d55181; --tiktok: #c98500; --facebook: #84847f; } }
 * { box-sizing: border-box; }
 html { background: var(--page); color: var(--text); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", system-ui, sans-serif; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
 body { margin: 0; }
+nav { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--border); max-width: 1180px; margin: 0 auto; padding: 8px 20px 0; scrollbar-width: none; }
+nav a { padding: 10px 12px 11px; font-weight: 650; font-size: 13px; color: var(--text-2); text-decoration: none; border-bottom: 2px solid transparent; white-space: nowrap; }
+nav a:hover { color: var(--text); }
+nav a[aria-current] { color: var(--text); border-color: var(--text); }
 [hidden] { display: none !important; }
 a { color: inherit; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
@@ -83,6 +87,7 @@ details table { color: var(--text); max-width: 420px; margin-top: 10px; }
 </style>
 </head>
 <body>
+<nav aria-label="Pages"><a href="index.html">YouTube live</a><a href="hub.html" aria-current="page">All platforms</a><a href="insights.html#videos">Videos</a><a href="insights.html#works">What works</a><a href="insights.html#audience">Watch time and audience</a><a href="insights.html#coverage">What's tracked</a></nav>
 <div class="wrap">
   <div class="layout">
     <main>
@@ -108,7 +113,7 @@ details table { color: var(--text); max-width: 420px; margin-top: 10px; }
 </div>
 <script>
 'use strict';
-const NAMES = { youtube: 'YouTube', instagram: 'Instagram', tiktok: 'TikTok' };
+const NAMES = { youtube: 'YouTube', instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok' };
 const PLATFORMS = Object.keys(NAMES);
 const REMOTE = 'https://bchen000.github.io/ytracker/';
 const asked = new URLSearchParams(location.search).get('data');
@@ -116,7 +121,7 @@ const BASE = asked || (location.hostname.endsWith('github.io') ? './' : REMOTE);
 const HOUR = 3600e3, DAY = 24 * HOUR;
 const RANGES = [['1D', DAY], ['1W', 7 * DAY], ['1M', 30 * DAY], ['ALL', 0]];
 const COL = { views: 1, followers: 2, likes: 3, comments: 4 };
-const S = { brand: 'all', platform: 'all', range: '1W', metric: 'views', sort: 'views', desc: true, shown: 25, accounts: [], brands: [], updated: 0 };
+const S = { brand: 'all', platform: 'youtube', range: '1W', metric: 'views', sort: 'views', desc: true, shown: 25, accounts: [], brands: [], updated: 0 };
 try { Object.assign(S, JSON.parse(localStorage.getItem('hub-view') || '{}')); } catch (e) {}
 const $ = id => document.getElementById(id);
 const full = n => n == null ? '–' : Math.round(n).toLocaleString('en-US');
@@ -168,7 +173,7 @@ function fromSocial(d, entry) {
     const pts = d.vh[v.id] || [], cut = d.updated - DAY;
     return { ...v, platform: d.platform, day: v.views == null ? null : v.t > cut ? v.views : pts.length && pts[0][0] <= cut ? v.views - at(pts, cut, 1) : null };
   });
-  const link = d.platform === 'tiktok' ? 'https://www.tiktok.com/@' + d.handle : 'https://www.instagram.com/' + d.handle + '/';
+  const link = { tiktok: 'https://www.tiktok.com/@', instagram: 'https://www.instagram.com/', facebook: 'https://www.facebook.com/' }[d.platform] + d.handle;
   return { platform: d.platform, handle: d.handle, name: d.name, link, updated: d.updated, samples: d.samples, videos, stats: d.stats, error: entry.error };
 }
 async function load() {
@@ -181,7 +186,7 @@ async function load() {
   const accounts = [];
   await Promise.all(wanted.flatMap(b => [
     b.youtube && index.channels.some(c => c.id === b.youtube) && get('data/' + b.youtube + '.json').then(d => accounts.push({ ...fromYouTube(d), brand: b.name })),
-    ...['instagram', 'tiktok'].map(p => {
+    ...['instagram', 'facebook', 'tiktok'].map(p => {
       const e = b[p] && social.accounts.find(a => a.platform === p && a.handle === b[p].toLowerCase().replace('@', ''));
       if (!e) return null;
       if (!e.stats) { accounts.push({ platform: p, handle: e.handle, brand: b.name, error: e.error, samples: [], videos: [], stats: {} }); return null; }
@@ -291,12 +296,12 @@ function draw() {
   const mins = Math.round((Date.now() - S.updated) / 60000);
   $('sub').textContent = `${S.accounts.filter(a => a.samples.length).length} accounts recorded · updated ${mins < 1 ? 'just now' : mins < 90 ? mins + ' min ago' : Math.round(mins / 60) + ' h ago'}`;
   const have = p => p === 'all' || pick(S.brand, p).length;
-  $('chips').replaceChildren(...['all', ...PLATFORMS].map(p => el('button', { className: 'chip', 'aria-pressed': String(S.platform === p), style: have(p) ? '' : 'opacity:.55', on: { click: () => { S.platform = p; S.shown = 25; draw(); } } }, p === 'all' ? null : el('i', { className: 'dot', style: `background:var(--${p})` }), p === 'all' ? 'All platforms' : NAMES[p])));
+  $('chips').replaceChildren(...PLATFORMS.map(p => el('button', { className: 'chip', 'aria-pressed': String(S.platform === p), style: have(p) ? '' : 'opacity:.55', on: { click: () => { S.platform = p; S.shown = 25; draw(); } } }, el('i', { className: 'dot', style: `background:var(--${p})` }), NAMES[p])));
   $('total').textContent = full(now);
   $('change').className = 'change ' + tone(diff);
   $('change').replaceChildren(now == null ? '' : `${diff < 0 ? '▼' : '▲'} ${plus(diff)}${was ? ` (${(diff / was * 100).toFixed(1)}%)` : ''}`, el('span', { textContent: now == null ? '' : { '1D': 'past day', '1W': 'past week', '1M': 'past month', ALL: 'since ' + when(points[0]?.[0]) }[S.range] }));
   const late = list.filter(a => a.platform !== 'youtube' && a.samples.length && points.length && a.samples[0][0] > points[0][0]);
-  $('note').textContent = `total ${S.metric === 'followers' ? 'followers and subscribers' : S.metric}` + (late.length ? ' · growth on ' + [...new Set(late.map(a => NAMES[a.platform]))].join(' and ') + ' counts from ' + when(Math.min(...late.map(a => a.samples[0][0]))) : '');
+  $('note').textContent = `${NAMES[S.platform]} ${S.metric === 'followers' ? S.platform === 'youtube' ? 'subscribers' : 'followers' : S.metric}` + (late.length ? ' · growth on ' + [...new Set(late.map(a => NAMES[a.platform]))].join(' and ') + ' counts from ' + when(Math.min(...late.map(a => a.samples[0][0]))) : '');
   chart(list, points, span);
   $('ranges').replaceChildren(...RANGES.map(([k]) => el('button', { className: 'tab', 'aria-pressed': String(S.range === k), textContent: k, on: { click: () => { S.range = k; draw(); } } })));
   $('metric').value = S.metric;
@@ -305,7 +310,7 @@ function draw() {
   table(list);
   const rows = [{ name: 'All brands', id: 'all' }, ...S.brands.map(b => ({ name: b.name, id: b.name }))];
   $('brands').replaceChildren(...rows.map(b => {
-    const mine = pick(b.id, 'all'), d = day(mine, 'views');
+    const mine = pick(b.id, S.platform), d = day(mine, 'views');
     return el('button', { className: 'brand', 'aria-pressed': String(S.brand === b.id), on: { click: () => { S.brand = b.id; S.shown = 25; draw(); scrollTo({ top: 0, behavior: 'smooth' }); } } },
       el('span', {}, el('b', { textContent: b.name }), el('span', { className: 'p' }, ...PLATFORMS.map(p => el('i', { title: NAMES[p], style: mine.some(a => a.platform === p) ? `background:var(--${p})` : '' })))),
       spark(series(mine, 1, 7 * DAY, 30)), el('span', { className: 'n' }, short(mine.reduce((s, a) => s + (a.stats.views || 0), 0)), el('small', { className: tone(d), textContent: plus(d) })));

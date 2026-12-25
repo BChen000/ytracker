@@ -25,7 +25,16 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Record
+      - name: Get the saved sign-ins
+        continue-on-error: true
+        uses: actions/cache/restore@v5
+        with:
+          path: vault
+          key: vault-${{ github.run_id }}
+          restore-keys: vault-
+
+      - id: record
+        name: Record
         env:
           YT_API_KEY: ${{ secrets.YT_API_KEY }}
           CHANNELS: ${{ vars.CHANNELS }}
@@ -34,8 +43,10 @@ jobs:
           YT_OAUTH_CLIENT_SECRET: ${{ secrets.YT_OAUTH_CLIENT_SECRET }}
           YT_OAUTH_REFRESH_TOKEN: ${{ secrets.YT_OAUTH_REFRESH_TOKEN }}
           HUB_TOKENS: ${{ secrets.HUB_TOKENS }}
+          VAULT_FILE: vault/tokens
         run: |
-          mkdir -p store site
+          mkdir -p store site vault
+          before=$(cat vault/tokens 2> /dev/null | sha256sum)
           found=0
           git ls-remote --exit-code --heads origin data > /dev/null || found=$?
           if [ "$found" -eq 0 ]; then
@@ -46,10 +57,24 @@ jobs:
             exit 1
           fi
           python3 record.py store
-          python3 social.py store || echo "::warning::Instagram and TikTok stats weren't recorded this run."
+          python3 social.py store || echo "::warning::Instagram, Facebook, TikTok and watch time weren't recorded this run."
+          python3 compare.py store || echo "::warning::The same-age comparison wasn't updated this run."
+          [ "$before" = "$(cat vault/tokens 2> /dev/null | sha256sum)" ] || echo "vault=changed" >> "$GITHUB_OUTPUT"
           cp -R store/. site/
-          rm -f site/social.tokens
-          cp index.html hub.html site/
+          rm -rf site/raw
+          cp index.html hub.html insights.html metrics.json site/
+
+      - name: Keep the refreshed sign-ins
+        if: steps.record.outputs.vault == 'changed'
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: vault
+          key: vault-${{ github.run_id }}
+
+      - name: File older raw answers
+        continue-on-error: true
+        run: bash file-raw.sh store
 
       - name: Save history
         run: |

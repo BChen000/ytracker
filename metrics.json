@@ -1,0 +1,1992 @@
+{
+ "v": 1,
+ "checked": "2026-12-25",
+ "platforms": [
+  "youtube",
+  "instagram",
+  "facebook",
+  "tiktok",
+  "x",
+  "snapchat"
+ ],
+ "sources": {
+  "yt_data": {
+   "p": "youtube",
+   "name": "YouTube Data API v3",
+   "perm": "The API key ytracker already uses",
+   "hist": "Running totals. ytracker has kept its own history since November 17, 2026",
+   "delay": "A few minutes",
+   "how": "api",
+   "doc": "https://developers.google.com/youtube/v3/docs/videos"
+  },
+  "yt_analytics": {
+   "p": "youtube",
+   "name": "YouTube Analytics API v2",
+   "perm": "Google sign-in: yt-analytics.readonly",
+   "hist": "Back to the start of the channel",
+   "delay": "About 2 to 3 days",
+   "how": "api",
+   "doc": "https://developers.google.com/youtube/analytics/metrics"
+  },
+  "yt_money": {
+   "p": "youtube",
+   "name": "YouTube Analytics API v2, revenue",
+   "perm": "Google sign-in: yt-analytics-monetary.readonly, and a monetized channel",
+   "hist": "Back to the start of monetization",
+   "delay": "2 to 3 days, adjusted at month end",
+   "how": "api",
+   "doc": "https://developers.google.com/youtube/analytics/metrics"
+  },
+  "yt_studio": {
+   "p": "youtube",
+   "name": "YouTube Studio only",
+   "perm": "Signed in to Studio",
+   "hist": "As shown in Studio",
+   "delay": "1 to 2 days",
+   "how": "native",
+   "doc": "https://studio.youtube.com"
+  },
+  "ig_media": {
+   "p": "instagram",
+   "name": "Instagram API, media insights",
+   "perm": "Meta token: instagram_basic, instagram_manage_insights, and a Creator or Business account",
+   "hist": "2 years per post",
+   "delay": "Up to 48 hours",
+   "how": "api",
+   "doc": "https://developers.facebook.com/documentation/instagram-platform/reference/instagram-media/insights"
+  },
+  "ig_account": {
+   "p": "instagram",
+   "name": "Instagram API, account insights",
+   "perm": "Meta token: instagram_basic, instagram_manage_insights",
+   "hist": "90 days",
+   "delay": "Up to 48 hours",
+   "how": "api",
+   "doc": "https://developers.facebook.com/documentation/instagram-platform/api-reference/instagram-user/insights"
+  },
+  "ig_app": {
+   "p": "instagram",
+   "name": "Instagram app only",
+   "perm": "Signed in to Instagram",
+   "hist": "As shown in the app",
+   "delay": "Up to 48 hours",
+   "how": "native",
+   "doc": "https://help.instagram.com/788388387972460"
+  },
+  "fb_reels": {
+   "p": "facebook",
+   "name": "Facebook Graph API, Reel insights",
+   "perm": "Page token: read_insights, pages_read_engagement, pages_manage_engagement",
+   "hist": "2 years",
+   "delay": "Not stated by Meta",
+   "how": "api",
+   "doc": "https://developers.facebook.com/docs/graph-api/reference/video/video_insights/"
+  },
+  "fb_page": {
+   "p": "facebook",
+   "name": "Facebook Graph API, Page",
+   "perm": "Page token: pages_read_engagement",
+   "hist": "Running totals",
+   "delay": "Not stated by Meta",
+   "how": "api",
+   "doc": "https://developers.facebook.com/docs/graph-api/reference/page/"
+  },
+  "fb_app": {
+   "p": "facebook",
+   "name": "Meta Business Suite only",
+   "perm": "Signed in to Business Suite, which can export CSV by hand",
+   "hist": "About 2 years",
+   "delay": "About a day",
+   "how": "native",
+   "doc": "https://business.facebook.com/latest/insights"
+  },
+  "tt_post": {
+   "p": "tiktok",
+   "name": "TikTok Social MCP Server, posts",
+   "perm": "TikTok sign-in: video.list, video.insights. No developer app",
+   "hist": "Lifetime totals, updated for 365 days after posting",
+   "delay": "24 to 48 hours",
+   "how": "api",
+   "doc": "https://business-api.tiktok.com/portal/docs/get-post-data-of-a-tiktok-account/v1.3"
+  },
+  "tt_account": {
+   "p": "tiktok",
+   "name": "TikTok Social MCP Server, account",
+   "perm": "TikTok sign-in: user.insights, user.info.stats. No developer app",
+   "hist": "60 days",
+   "delay": "24 to 48 hours",
+   "how": "api",
+   "doc": "https://business-api.tiktok.com/portal/docs/get-profile-data-of-a-tiktok-account/v1.3"
+  },
+  "tt_studio": {
+   "p": "tiktok",
+   "name": "TikTok Studio only",
+   "perm": "Signed in to TikTok Studio, which has a Download data button",
+   "hist": "As shown in Studio",
+   "delay": "Close to live",
+   "how": "native",
+   "doc": "https://www.tiktok.com/tiktokstudio/analytics"
+  },
+  "x_api": {
+   "p": "x",
+   "name": "X API v2, pay per use",
+   "perm": "Prepaid X API credits",
+   "hist": "Post totals; private numbers for 30 days",
+   "delay": "Minutes",
+   "how": "paid",
+   "doc": "https://docs.x.com/x-api/getting-started/pricing"
+  },
+  "x_app": {
+   "p": "x",
+   "name": "X app and X Premium analytics",
+   "perm": "X Premium for the dashboard and CSV export",
+   "hist": "28 days on the dashboard",
+   "delay": "About a day",
+   "how": "paid",
+   "doc": "https://help.x.com"
+  },
+  "sc_api": {
+   "p": "snapchat",
+   "name": "Snapchat Public Profile API",
+   "perm": "Snap has to approve the app by hand through a Snap contact",
+   "hist": "90 days for dated stats, or lifetime totals",
+   "delay": "Not stated by Snap",
+   "how": "approve",
+   "doc": "https://developers.snap.com/marketing-api/Public-Profile-API/Metrics"
+  },
+  "sc_app": {
+   "p": "snapchat",
+   "name": "Snapchat app only",
+   "perm": "Signed in to a Public Profile",
+   "hist": "As shown in the app",
+   "delay": "About a day",
+   "how": "native",
+   "doc": "https://developers.snap.com/marketing-api/Public-Profile-API/GetStarted"
+  }
+ },
+ "cost": {
+  "youtube": "Free",
+  "instagram": "Free",
+  "facebook": "Free",
+  "tiktok": "Free",
+  "x": "Paid. $0.001 per read of your own post. Seven posts a day at seven checkpoints comes to about $1.50 a month. Off.",
+  "snapchat": "Free, but Snap has to approve the app"
+ },
+ "rows": [
+  {
+   "g": "Reach",
+   "k": "views",
+   "n": "Views",
+   "cells": {
+    "youtube": {
+     "s": "on",
+     "n": "Views",
+     "f": "statistics.viewCount",
+     "src": "yt_data",
+     "u": "count",
+     "d": "Times a Short started playing or replayed. Shorts count from the first frame, so this is not comparable to other platforms."
+    },
+    "instagram": {
+     "s": "api",
+     "n": "Views",
+     "f": "views",
+     "src": "ig_media",
+     "u": "count",
+     "d": "Times the reel was played on Instagram."
+    },
+    "facebook": {
+     "s": "api",
+     "n": "Plays",
+     "f": "blue_reels_play_count",
+     "src": "fb_reels",
+     "u": "count",
+     "d": "Plays of at least 1 ms, leaving out replays."
+    },
+    "tiktok": {
+     "s": "api",
+     "n": "Video views",
+     "f": "video_views",
+     "src": "tt_post",
+     "u": "count",
+     "d": "Plays longer than 0 seconds, first play of each showing. Includes paid views."
+    },
+    "x": {
+     "s": "paid",
+     "n": "Views",
+     "f": "public_metrics.impression_count",
+     "src": "x_api",
+     "u": "count",
+     "d": "Times the post was seen."
+    },
+    "snapchat": {
+     "s": "approve",
+     "n": "Spotlight views",
+     "f": "SPOTLIGHT_VIEWS",
+     "src": "sc_api",
+     "u": "count",
+     "d": "Views of the Spotlight."
+    }
+   }
+  },
+  {
+   "g": "Reach",
+   "k": "engaged_views",
+   "n": "Engaged views",
+   "cells": {
+    "youtube": {
+     "s": "api",
+     "n": "Engaged views",
+     "f": "engagedViews",
+     "src": "yt_analytics",
+     "u": "count",
+     "d": "Views that went past the first frame."
+    },
+    "instagram": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "Instagram has no equal of this."
+    },
+    "facebook": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "Facebook has no equal of this."
+    },
+    "tiktok": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "TikTok reports 2 and 6 second views only for ads."
+    },
+    "x": {
+     "s": "paid",
+     "n": "Playback starts",
+     "f": "playback_0_count",
+     "src": "x_api",
+     "u": "count",
+     "d": "Times the video started playing."
+    },
+    "snapchat": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "Snapchat has no equal of this."
+    }
+   }
+  },
+  {
+   "g": "Reach",
+   "k": "replays",
+   "n": "Replays",
+   "cells": {
+    "youtube": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "Shorts replays are counted inside views."
+    },
+    "instagram": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "Replays are counted inside views. Meta removed the separate replay number."
+    },
+    "facebook": {
+     "s": "api",
+     "n": "Replays",
+     "f": "fb_reels_replay_count",
+     "src": "fb_reels",
+     "u": "count",
+     "d": "Plays again by the same person in the same session."
+    },
+    "tiktok": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "TikTok leaves replays out of views and does not report them."
+    },
+    "x": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "X does not report replays."
+    },
+    "snapchat": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "Snapchat does not report replays."
+    }
+   }
+  },
+  {
+   "g": "Reach",
+   "k": "reach",
+   "n": "Unique viewers",
+   "cells": {
+    "youtube": {
+     "s": "native",
+     "n": "Unique viewers",
+     "f": "",
+     "src": "yt_studio",
+     "u": "people",
+     "d": "Estimated people who watched. The API does not carry it."
+    },
+    "instagram": {
+     "s": "api",
+     "n": "Reach (Viewers)",
+     "f": "reach",
+     "src": "ig_media",
+     "u": "people",
+     "d": "Estimated accounts that saw the reel at least once."
+    },
+    "facebook": {
+     "s": "api",
+     "n": "Reach",
+     "f": "post_impressions_unique",
+     "src": "fb_reels",
+     "u": "people",
+     "d": "Estimated people who saw the reel at least once."
+    },
+    "tiktok": {
+     "s": "api",
+     "n": "Reach (Total viewers)",
+     "f": "reach",
+     "src": "tt_post",
+     "u": "people",
+     "d": "People who watched the post at least once."
+    },
+    "x": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "X does not report unique viewers."
+    },
+    "snapchat": {
+     "s": "approve",
+     "n": "Unique viewers",
+     "f": "SPOTLIGHT_UNIQUES",
+     "src": "sc_api",
+     "u": "people",
+     "d": "People who viewed the Spotlight."
+    }
+   }
+  },
+  {
+   "g": "Reach",
+   "k": "shown",
+   "n": "Times shown in the feed",
+   "cells": {
+    "youtube": {
+     "s": "native",
+     "n": "Shown in feed",
+     "f": "",
+     "src": "yt_studio",
+     "u": "count",
+     "d": "Times the Short appeared in the Shorts feed, watched or not. In the Studio Content export."
+    },
+    "instagram": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "Instagram replaced impressions with views."
+    },
+    "facebook": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "The reel insights list does not include it."
+    },
+    "tiktok": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "TikTok does not report this for organic posts."
+    },
+    "x": {
+     "s": "paid",
+     "n": "Impressions",
+     "f": "non_public_metrics.impression_count",
+     "src": "x_api",
+     "u": "count",
+     "d": "Times the post was shown."
+    },
+    "snapchat": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "Snapchat does not report this."
+    }
+   }
+  },
+  {
+   "g": "Reach",
+   "k": "skip_pct",
+   "n": "Swiped away or skipped",
+   "cells": {
+    "youtube": {
+     "s": "native",
+     "n": "Stayed to watch / Swiped away",
+     "f": "",
+     "src": "yt_studio",
+     "u": "%",
+     "d": "Share of feed appearances people stayed for. Engaged views divided by views is a different number."
+    },
+    "instagram": {
+     "s": "api",
+     "n": "Skip rate",
+     "f": "reels_skip_rate",
+     "src": "ig_media",
+     "u": "%",
+     "d": "Share of views skipped in the first 3 seconds."
+    },
+    "facebook": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "Read it off the retention curve instead."
+    },
+    "tiktok": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "Read it off the retention curve instead."
+    },
+    "x": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "X does not report this."
+    },
+    "snapchat": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "Snapchat does not report this."
+    }
+   }
+  },
+  {
+   "g": "Watch time",
+   "k": "total_watch_s",
+   "n": "Total watch time",
+   "cells": {
+    "youtube": {
+     "s": "api",
+     "n": "Watch time",
+     "f": "estimatedMinutesWatched",
+     "src": "yt_analytics",
+     "u": "seconds",
+     "d": "Time spent watching, stored in seconds."
+    },
+    "instagram": {
+     "s": "api",
+     "n": "Watch time",
+     "f": "ig_reels_video_view_total_time",
+     "src": "ig_media",
+     "u": "seconds",
+     "d": "Time spent playing the reel, replays included. Meta marks it as in development."
+    },
+    "facebook": {
+     "s": "api",
+     "n": "Watch time",
+     "f": "post_video_view_time",
+     "src": "fb_reels",
+     "u": "seconds",
+     "d": "Play time, replays included."
+    },
+    "tiktok": {
+     "s": "api",
+     "n": "Total play time",
+     "f": "total_time_watched",
+     "src": "tt_post",
+     "u": "seconds",
+     "d": "Time viewers spent watching."
+    },
+    "x": {
+     "s": "paid",
+     "n": "Watch time",
+     "f": "watch_time_ms",
+     "src": "x_api",
+     "u": "seconds",
+     "d": "Time spent watching the video."
+    },
+    "snapchat": {
+     "s": "approve",
+     "n": "View time",
+     "f": "SPOTLIGHT_VIEW_TIME_MILLIS",
+     "src": "sc_api",
+     "u": "seconds",
+     "d": "Time the Spotlight was viewed."
+    }
+   }
+  },
+  {
+   "g": "Watch time",
+   "k": "avg_watch_s",
+   "n": "Average watch time",
+   "cells": {
+    "youtube": {
+     "s": "api",
+     "n": "Average view duration",
+     "f": "averageViewDuration",
+     "src": "yt_analytics",
+     "u": "seconds",
+     "d": "Average length of a playback."
+    },
+    "instagram": {
+     "s": "api",
+     "n": "Average watch time",
+     "f": "ig_reels_avg_watch_time",
+     "src": "ig_media",
+     "u": "seconds",
+     "d": "Average time spent playing the reel."
+    },
+    "facebook": {
+     "s": "api",
+     "n": "Average watch time",
+     "f": "post_video_avg_time_watched",
+     "src": "fb_reels",
+     "u": "seconds",
+     "d": "Average play length, replays included."
+    },
+    "tiktok": {
+     "s": "api",
+     "n": "Average watch time",
+     "f": "average_time_watched",
+     "src": "tt_post",
+     "u": "seconds",
+     "d": "Average time viewers spent on the video."
+    },
+    "x": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "Work it out from watch time and starts."
+    },
+    "snapchat": {
+     "s": "approve",
+     "n": "Average view time",
+     "f": "SPOTLIGHT_AVG_VIEW_TIME_MILLIS",
+     "src": "sc_api",
+     "u": "seconds",
+     "d": "View time divided by views."
+    }
+   }
+  },
+  {
+   "g": "Watch time",
+   "k": "avg_watch_pct",
+   "n": "Average share watched",
+   "cells": {
+    "youtube": {
+     "s": "api",
+     "n": "Average percentage viewed",
+     "f": "averageViewPercentage",
+     "src": "yt_analytics",
+     "u": "%",
+     "d": "Average share of the video watched per playback. Can pass 100% on loops."
+    },
+    "instagram": {
+     "s": "derived",
+     "n": "From watch time and length",
+     "f": "ig_reels_avg_watch_time / length",
+     "src": "ig_media",
+     "u": "%",
+     "d": "Average watch time over video length. The length comes from the matching video."
+    },
+    "facebook": {
+     "s": "derived",
+     "n": "From watch time and length",
+     "f": "post_video_avg_time_watched / length",
+     "src": "fb_reels",
+     "u": "%",
+     "d": "Average watch time over video length."
+    },
+    "tiktok": {
+     "s": "derived",
+     "n": "From watch time and length",
+     "f": "average_time_watched / video_duration",
+     "src": "tt_post",
+     "u": "%",
+     "d": "Average watch time over video length."
+    },
+    "x": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "X reports quarter marks instead."
+    },
+    "snapchat": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "Needs the video length, which the stats do not carry."
+    }
+   }
+  },
+  {
+   "g": "Watch time",
+   "k": "completion_pct",
+   "n": "Watched to the end",
+   "cells": {
+    "youtube": {
+     "s": "api",
+     "n": "Last point of the retention curve",
+     "f": "audienceWatchRatio",
+     "src": "yt_analytics",
+     "u": "%",
+     "d": "Share of views still watching at the last point."
+    },
+    "instagram": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "Instagram does not report completion."
+    },
+    "facebook": {
+     "s": "api",
+     "n": "Last point of the retention curve",
+     "f": "post_video_retention_graph",
+     "src": "fb_reels",
+     "u": "%",
+     "d": "Share of plays still going at the last point."
+    },
+    "tiktok": {
+     "s": "api",
+     "n": "Watched full video",
+     "f": "full_video_watched_rate",
+     "src": "tt_post",
+     "u": "%",
+     "d": "Share of viewers who finished the video."
+    },
+    "x": {
+     "s": "paid",
+     "n": "Playback 25, 50, 75, 100%",
+     "f": "playback_100_count",
+     "src": "x_api",
+     "u": "count",
+     "d": "Starts that reached each quarter."
+    },
+    "snapchat": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "Snapchat does not report completion."
+    }
+   }
+  },
+  {
+   "g": "Watch time",
+   "k": "retention",
+   "n": "Retention curve",
+   "cells": {
+    "youtube": {
+     "s": "api",
+     "n": "Audience retention",
+     "f": "audienceWatchRatio, relativeRetentionPerformance",
+     "src": "yt_analytics",
+     "u": "curve",
+     "d": "Share watching at 100 points through the video, plus how that compares with similar videos."
+    },
+    "instagram": {
+     "s": "native",
+     "n": "Retention chart",
+     "f": "",
+     "src": "ig_app",
+     "u": "curve",
+     "d": "Shown in the phone app. The API does not carry it."
+    },
+    "facebook": {
+     "s": "api",
+     "n": "Retention graph",
+     "f": "post_video_retention_graph",
+     "src": "fb_reels",
+     "u": "curve",
+     "d": "Share of plays still going at each segment."
+    },
+    "tiktok": {
+     "s": "api",
+     "n": "Retention rate",
+     "f": "video_view_retention",
+     "src": "tt_post",
+     "u": "curve",
+     "d": "Share of viewers still watching at each second."
+    },
+    "x": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "X reports quarter marks instead."
+    },
+    "snapchat": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "Snapchat does not report a curve."
+    }
+   }
+  },
+  {
+   "g": "Engagement",
+   "k": "likes",
+   "n": "Likes",
+   "cells": {
+    "youtube": {
+     "s": "on",
+     "n": "Likes",
+     "f": "statistics.likeCount",
+     "src": "yt_data",
+     "u": "count",
+     "d": "Likes on the video."
+    },
+    "instagram": {
+     "s": "api",
+     "n": "Likes",
+     "f": "likes",
+     "src": "ig_media",
+     "u": "count",
+     "d": "Likes on the reel."
+    },
+    "facebook": {
+     "s": "api",
+     "n": "Reactions",
+     "f": "likes.summary, post_video_likes_by_reaction_type",
+     "src": "fb_reels",
+     "u": "count",
+     "d": "Likes, with a split by reaction type."
+    },
+    "tiktok": {
+     "s": "api",
+     "n": "Likes",
+     "f": "likes",
+     "src": "tt_post",
+     "u": "count",
+     "d": "Likes on the post."
+    },
+    "x": {
+     "s": "paid",
+     "n": "Likes",
+     "f": "public_metrics.like_count",
+     "src": "x_api",
+     "u": "count",
+     "d": "Likes on the post."
+    },
+    "snapchat": {
+     "s": "approve",
+     "n": "Favorites",
+     "f": "SPOTLIGHT_FAVORITES",
+     "src": "sc_api",
+     "u": "count",
+     "d": "Times the Spotlight was liked."
+    }
+   }
+  },
+  {
+   "g": "Engagement",
+   "k": "comments",
+   "n": "Comments",
+   "cells": {
+    "youtube": {
+     "s": "on",
+     "n": "Comments",
+     "f": "statistics.commentCount",
+     "src": "yt_data",
+     "u": "count",
+     "d": "Comments on the video."
+    },
+    "instagram": {
+     "s": "api",
+     "n": "Comments",
+     "f": "comments",
+     "src": "ig_media",
+     "u": "count",
+     "d": "Comments on the reel."
+    },
+    "facebook": {
+     "s": "api",
+     "n": "Comments",
+     "f": "comments.summary",
+     "src": "fb_reels",
+     "u": "count",
+     "d": "Comments on the reel."
+    },
+    "tiktok": {
+     "s": "api",
+     "n": "Comments",
+     "f": "comments",
+     "src": "tt_post",
+     "u": "count",
+     "d": "Comments on the post."
+    },
+    "x": {
+     "s": "paid",
+     "n": "Replies",
+     "f": "public_metrics.reply_count",
+     "src": "x_api",
+     "u": "count",
+     "d": "Replies to the post."
+    },
+    "snapchat": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "The stats do not include comments."
+    }
+   }
+  },
+  {
+   "g": "Engagement",
+   "k": "shares",
+   "n": "Shares",
+   "cells": {
+    "youtube": {
+     "s": "api",
+     "n": "Shares",
+     "f": "shares",
+     "src": "yt_analytics",
+     "u": "count",
+     "d": "Shares through the Share button."
+    },
+    "instagram": {
+     "s": "api",
+     "n": "Shares",
+     "f": "shares",
+     "src": "ig_media",
+     "u": "count",
+     "d": "Times the reel was shared."
+    },
+    "facebook": {
+     "s": "api",
+     "n": "Shares",
+     "f": "post_video_social_actions",
+     "src": "fb_reels",
+     "u": "count",
+     "d": "Shares, reported together with comments by type."
+    },
+    "tiktok": {
+     "s": "api",
+     "n": "Shares",
+     "f": "shares",
+     "src": "tt_post",
+     "u": "count",
+     "d": "Shares inside and outside TikTok."
+    },
+    "x": {
+     "s": "paid",
+     "n": "Reposts and quotes",
+     "f": "public_metrics.retweet_count, quote_count",
+     "src": "x_api",
+     "u": "count",
+     "d": "Reposts and quote posts."
+    },
+    "snapchat": {
+     "s": "approve",
+     "n": "Shares",
+     "f": "SPOTLIGHT_SHARES",
+     "src": "sc_api",
+     "u": "count",
+     "d": "Times the Spotlight was shared."
+    }
+   }
+  },
+  {
+   "g": "Engagement",
+   "k": "saves",
+   "n": "Saves",
+   "cells": {
+    "youtube": {
+     "s": "api",
+     "n": "Added to playlists",
+     "f": "videosAddedToPlaylists",
+     "src": "yt_analytics",
+     "u": "count",
+     "d": "Times added to a playlist, Watch Later included. The closest thing YouTube has."
+    },
+    "instagram": {
+     "s": "api",
+     "n": "Saves",
+     "f": "saved",
+     "src": "ig_media",
+     "u": "count",
+     "d": "Times the reel was saved."
+    },
+    "facebook": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "The reel insights list does not include saves."
+    },
+    "tiktok": {
+     "s": "api",
+     "n": "Favorites",
+     "f": "favorites",
+     "src": "tt_post",
+     "u": "count",
+     "d": "Times the post was added to favorites."
+    },
+    "x": {
+     "s": "paid",
+     "n": "Bookmarks",
+     "f": "public_metrics.bookmark_count",
+     "src": "x_api",
+     "u": "count",
+     "d": "Times the post was bookmarked."
+    },
+    "snapchat": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "Snapchat reports screenshots instead."
+    }
+   }
+  },
+  {
+   "g": "Engagement",
+   "k": "reposts",
+   "n": "Reposts",
+   "cells": {
+    "youtube": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "YouTube does not report this."
+    },
+    "instagram": {
+     "s": "api",
+     "n": "Reposts",
+     "f": "reposts",
+     "src": "ig_media",
+     "u": "count",
+     "d": "Reposts minus removed reposts."
+    },
+    "facebook": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "Counted inside shares."
+    },
+    "tiktok": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "TikTok does not report reposts apart from shares."
+    },
+    "x": {
+     "s": "paid",
+     "n": "Reposts",
+     "f": "public_metrics.retweet_count",
+     "src": "x_api",
+     "u": "count",
+     "d": "Reposts of the post."
+    },
+    "snapchat": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "Snapchat does not report this."
+    }
+   }
+  },
+  {
+   "g": "Engagement",
+   "k": "profile_visits",
+   "n": "Profile visits from a post",
+   "cells": {
+    "youtube": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "Shown only as the Channel pages traffic source."
+    },
+    "instagram": {
+     "s": "native",
+     "n": "Profile activity",
+     "f": "",
+     "src": "ig_app",
+     "u": "count",
+     "d": "The API offers this for feed posts and stories, not reels."
+    },
+    "facebook": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "The reel insights list does not include it."
+    },
+    "tiktok": {
+     "s": "api",
+     "n": "Profile views",
+     "f": "profile_views",
+     "src": "tt_post",
+     "u": "count",
+     "d": "Profile visits that came through the post. Needs TikTok Advanced Access, which is free."
+    },
+    "x": {
+     "s": "paid",
+     "n": "Profile clicks",
+     "f": "non_public_metrics.user_profile_clicks",
+     "src": "x_api",
+     "u": "count",
+     "d": "Profile clicks from the post."
+    },
+    "snapchat": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "Reported for the whole profile only."
+    }
+   }
+  },
+  {
+   "g": "Engagement",
+   "k": "follows",
+   "n": "Followers gained from a post",
+   "cells": {
+    "youtube": {
+     "s": "api",
+     "n": "Subscribers gained",
+     "f": "subscribersGained",
+     "src": "yt_analytics",
+     "u": "count",
+     "d": "Subscribes on the video page."
+    },
+    "instagram": {
+     "s": "native",
+     "n": "Follows",
+     "f": "",
+     "src": "ig_app",
+     "u": "count",
+     "d": "The API offers this for feed posts and stories, not reels."
+    },
+    "facebook": {
+     "s": "api",
+     "n": "Follows",
+     "f": "post_video_followers",
+     "src": "fb_reels",
+     "u": "count",
+     "d": "Follows that came from the reel."
+    },
+    "tiktok": {
+     "s": "api",
+     "n": "New followers",
+     "f": "new_followers",
+     "src": "tt_post",
+     "u": "count",
+     "d": "Viewers who started following you."
+    },
+    "x": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "Reported for the whole account only."
+    },
+    "snapchat": {
+     "s": "approve",
+     "n": "Subscribes",
+     "f": "SPOTLIGHT_SUBSCRIBES",
+     "src": "sc_api",
+     "u": "count",
+     "d": "Subscribes from the Spotlight."
+    }
+   }
+  },
+  {
+   "g": "Engagement",
+   "k": "unfollows",
+   "n": "Unfollows",
+   "cells": {
+    "youtube": {
+     "s": "api",
+     "n": "Subscribers lost",
+     "f": "subscribersLost",
+     "src": "yt_analytics",
+     "u": "count",
+     "d": "Unsubscribes, per video and per day."
+    },
+    "instagram": {
+     "s": "api",
+     "n": "Unfollows",
+     "f": "follows_and_unfollows",
+     "src": "ig_account",
+     "u": "count",
+     "d": "Per account, together with follows."
+    },
+    "facebook": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "Work it out from daily follower totals."
+    },
+    "tiktok": {
+     "s": "api",
+     "n": "Lost followers",
+     "f": "daily_lost_followers",
+     "src": "tt_account",
+     "u": "count",
+     "d": "Per account, per day."
+    },
+    "x": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "X does not report this in the API."
+    },
+    "snapchat": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "Snapchat does not report this."
+    }
+   }
+  },
+  {
+   "g": "Discovery and audience",
+   "k": "sources",
+   "n": "Where views came from",
+   "cells": {
+    "youtube": {
+     "s": "api",
+     "n": "Traffic sources",
+     "f": "insightTrafficSourceType",
+     "src": "yt_analytics",
+     "u": "split",
+     "d": "Views and watch time by source: Shorts feed, search, channel pages and others."
+    },
+    "instagram": {
+     "s": "native",
+     "n": "Sources",
+     "f": "",
+     "src": "ig_app",
+     "u": "split",
+     "d": "Shown in the phone app for some reels. The API does not carry it."
+    },
+    "facebook": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "The reel insights list does not include it."
+    },
+    "tiktok": {
+     "s": "api",
+     "n": "Traffic source",
+     "f": "impression_sources",
+     "src": "tt_post",
+     "u": "split",
+     "d": "Share of views by source: For You, Following, search, profile, sound."
+    },
+    "x": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "X does not report this."
+    },
+    "snapchat": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "Snapchat does not report this."
+    }
+   }
+  },
+  {
+   "g": "Discovery and audience",
+   "k": "search",
+   "n": "Search terms",
+   "cells": {
+    "youtube": {
+     "s": "api",
+     "n": "YouTube search terms",
+     "f": "insightTrafficSourceDetail",
+     "src": "yt_analytics",
+     "u": "list",
+     "d": "Top 25 searches that led to views, for the channel."
+    },
+    "instagram": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "Instagram does not report search terms."
+    },
+    "facebook": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "Facebook does not report search terms."
+    },
+    "tiktok": {
+     "s": "native",
+     "n": "Search queries",
+     "f": "",
+     "src": "tt_studio",
+     "u": "list",
+     "d": "Shown in TikTok Studio. The API does not carry it."
+    },
+    "x": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "X does not report search terms."
+    },
+    "snapchat": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "Snapchat does not report search terms."
+    }
+   }
+  },
+  {
+   "g": "Discovery and audience",
+   "k": "followers_split",
+   "n": "Followers and non-followers",
+   "cells": {
+    "youtube": {
+     "s": "api",
+     "n": "Subscribed status",
+     "f": "subscribedStatus",
+     "src": "yt_analytics",
+     "u": "split",
+     "d": "Views and watch time from subscribers and everyone else."
+    },
+    "instagram": {
+     "s": "api",
+     "n": "Followers and non-followers",
+     "f": "views by follow_type",
+     "src": "ig_account",
+     "u": "split",
+     "d": "For the account. Per reel it is only in the app."
+    },
+    "facebook": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "The reel insights list does not include it."
+    },
+    "tiktok": {
+     "s": "api",
+     "n": "Viewer types",
+     "f": "audience_types",
+     "src": "tt_post",
+     "u": "split",
+     "d": "Followers and non-followers, per post."
+    },
+    "x": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "X does not report this."
+    },
+    "snapchat": {
+     "s": "approve",
+     "n": "Subscription",
+     "f": "breakdown SUBSCRIPTION",
+     "src": "sc_api",
+     "u": "split",
+     "d": "For the profile."
+    }
+   }
+  },
+  {
+   "g": "Discovery and audience",
+   "k": "new_viewers",
+   "n": "New and returning viewers",
+   "cells": {
+    "youtube": {
+     "s": "native",
+     "n": "New, casual and regular viewers",
+     "f": "",
+     "src": "yt_studio",
+     "u": "split",
+     "d": "Shown in Studio. The API does not carry it."
+    },
+    "instagram": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "Instagram does not report this."
+    },
+    "facebook": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "Facebook does not report this."
+    },
+    "tiktok": {
+     "s": "api",
+     "n": "Viewer types",
+     "f": "audience_types",
+     "src": "tt_post",
+     "u": "split",
+     "d": "New viewers and people who watched you in the past year."
+    },
+    "x": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "X does not report this."
+    },
+    "snapchat": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "Snapchat does not report this."
+    }
+   }
+  },
+  {
+   "g": "Discovery and audience",
+   "k": "places",
+   "n": "Countries and cities",
+   "cells": {
+    "youtube": {
+     "s": "api",
+     "n": "Geography",
+     "f": "country",
+     "src": "yt_analytics",
+     "u": "split",
+     "d": "Views, watch time and subscribers by country."
+    },
+    "instagram": {
+     "s": "api",
+     "n": "Top countries and cities",
+     "f": "follower_demographics",
+     "src": "ig_account",
+     "u": "split",
+     "d": "Of followers and engaged people, from 100 followers."
+    },
+    "facebook": {
+     "s": "native",
+     "n": "Audience",
+     "f": "",
+     "src": "fb_app",
+     "u": "split",
+     "d": "In Business Suite."
+    },
+    "tiktok": {
+     "s": "api",
+     "n": "Locations",
+     "f": "audience_countries, audience_cities",
+     "src": "tt_post",
+     "u": "split",
+     "d": "Top 10 countries and cities, per post."
+    },
+    "x": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "X does not report this in the API."
+    },
+    "snapchat": {
+     "s": "approve",
+     "n": "Country and region",
+     "f": "breakdown COUNTRY",
+     "src": "sc_api",
+     "u": "split",
+     "d": "Views by country."
+    }
+   }
+  },
+  {
+   "g": "Discovery and audience",
+   "k": "ages",
+   "n": "Age and gender",
+   "cells": {
+    "youtube": {
+     "s": "api",
+     "n": "Age and gender",
+     "f": "ageGroup, gender",
+     "src": "yt_analytics",
+     "u": "split",
+     "d": "Share of signed-in viewers in each group."
+    },
+    "instagram": {
+     "s": "api",
+     "n": "Age range and gender",
+     "f": "follower_demographics",
+     "src": "ig_account",
+     "u": "split",
+     "d": "Of followers and engaged people, from 100 followers."
+    },
+    "facebook": {
+     "s": "native",
+     "n": "Audience",
+     "f": "",
+     "src": "fb_app",
+     "u": "split",
+     "d": "In Business Suite."
+    },
+    "tiktok": {
+     "s": "api",
+     "n": "Gender per post, age for followers",
+     "f": "audience_genders, audience_ages",
+     "src": "tt_post",
+     "u": "split",
+     "d": "Gender of viewers per post. Age is offered only for followers, from 100 followers."
+    },
+    "x": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "X does not report this in the API."
+    },
+    "snapchat": {
+     "s": "approve",
+     "n": "Age and gender",
+     "f": "breakdown AGE_GENDER",
+     "src": "sc_api",
+     "u": "split",
+     "d": "Viewers by age and gender."
+    }
+   }
+  },
+  {
+   "g": "Discovery and audience",
+   "k": "active_hours",
+   "n": "When the audience is online",
+   "cells": {
+    "youtube": {
+     "s": "native",
+     "n": "When your viewers are on YouTube",
+     "f": "",
+     "src": "yt_studio",
+     "u": "hours",
+     "d": "Shown in Studio. The API does not carry it."
+    },
+    "instagram": {
+     "s": "api",
+     "n": "Online followers",
+     "f": "online_followers",
+     "src": "ig_account",
+     "u": "hours",
+     "d": "Followers online by hour, last 30 days, from 100 followers."
+    },
+    "facebook": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "The reel insights list does not include it."
+    },
+    "tiktok": {
+     "s": "api",
+     "n": "Follower activity",
+     "f": "audience_activity",
+     "src": "tt_account",
+     "u": "hours",
+     "d": "Followers active by hour, from 100 followers."
+    },
+    "x": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "X does not report this in the API."
+    },
+    "snapchat": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "Snapchat does not report this."
+    }
+   }
+  },
+  {
+   "g": "Discovery and audience",
+   "k": "devices",
+   "n": "Devices",
+   "cells": {
+    "youtube": {
+     "s": "api",
+     "n": "Device type",
+     "f": "deviceType",
+     "src": "yt_analytics",
+     "u": "split",
+     "d": "Views and watch time on phones, tablets, TVs and computers."
+    },
+    "instagram": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "Instagram does not report devices."
+    },
+    "facebook": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "Facebook does not report devices."
+    },
+    "tiktok": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "TikTok does not report devices."
+    },
+    "x": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "X does not report devices."
+    },
+    "snapchat": {
+     "s": "approve",
+     "n": "Operating system",
+     "f": "breakdown OS",
+     "src": "sc_api",
+     "u": "split",
+     "d": "Views by phone system."
+    }
+   }
+  },
+  {
+   "g": "Money",
+   "k": "revenue",
+   "n": "Earnings",
+   "cells": {
+    "youtube": {
+     "s": "api",
+     "n": "Estimated revenue",
+     "f": "estimatedRevenue",
+     "src": "yt_money",
+     "u": "USD",
+     "d": "Your share from ads and other sources. Empty until the channel is monetized."
+    },
+    "instagram": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "Instagram does not offer creator earnings in the API."
+    },
+    "facebook": {
+     "s": "api",
+     "n": "Ad break earnings",
+     "f": "total_video_ad_break_earnings",
+     "src": "fb_reels",
+     "u": "US cents",
+     "d": "Only Page admins of a monetized Page."
+    },
+    "tiktok": {
+     "s": "native",
+     "n": "Estimated rewards",
+     "f": "",
+     "src": "tt_studio",
+     "u": "USD",
+     "d": "Shown in TikTok Studio. The API does not carry it."
+    },
+    "x": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "X does not offer creator revenue in the API."
+    },
+    "snapchat": {
+     "s": "approve",
+     "n": "Earnings",
+     "f": "earnings",
+     "src": "sc_api",
+     "u": "USD",
+     "d": "Earnings for up to 92 days at a time."
+    }
+   }
+  },
+  {
+   "g": "Money",
+   "k": "rpm",
+   "n": "Pay per 1,000",
+   "cells": {
+    "youtube": {
+     "s": "api",
+     "n": "CPM and playback-based CPM",
+     "f": "cpm, playbackBasedCpm",
+     "src": "yt_money",
+     "u": "USD",
+     "d": "What advertisers paid per 1,000. RPM is revenue divided by views, worked out here."
+    },
+    "instagram": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "No earnings in the API."
+    },
+    "facebook": {
+     "s": "api",
+     "n": "Ad break CPM",
+     "f": "total_video_ad_break_ad_cpm",
+     "src": "fb_reels",
+     "u": "US cents",
+     "d": "Average paid per 1,000 ad impressions."
+    },
+    "tiktok": {
+     "s": "native",
+     "n": "RPM",
+     "f": "",
+     "src": "tt_studio",
+     "u": "USD",
+     "d": "Shown in TikTok Studio for accounts in the rewards program."
+    },
+    "x": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "Not in the API."
+    },
+    "snapchat": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "Work it out from earnings and views."
+    }
+   }
+  },
+  {
+   "g": "Money",
+   "k": "qualified_views",
+   "n": "Views that can earn",
+   "cells": {
+    "youtube": {
+     "s": "api",
+     "n": "Monetized playbacks",
+     "f": "monetizedPlaybacks",
+     "src": "yt_money",
+     "u": "count",
+     "d": "Playbacks that showed at least one ad."
+    },
+    "instagram": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "Not in the API."
+    },
+    "facebook": {
+     "s": "api",
+     "n": "Qualified views",
+     "f": "creator_monetization_qualified_views",
+     "src": "fb_reels",
+     "u": "count",
+     "d": "Views that qualify for a payout."
+    },
+    "tiktok": {
+     "s": "native",
+     "n": "Qualified views",
+     "f": "",
+     "src": "tt_studio",
+     "u": "count",
+     "d": "Shown in TikTok Studio for accounts in the rewards program."
+    },
+    "x": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "Not in the API."
+    },
+    "snapchat": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "Not in the API."
+    }
+   }
+  },
+  {
+   "g": "Posts and account",
+   "k": "post_facts",
+   "n": "Posting time, length, caption, hashtags",
+   "cells": {
+    "youtube": {
+     "s": "on",
+     "n": "Video details",
+     "f": "snippet, contentDetails",
+     "src": "yt_data",
+     "u": "facts",
+     "d": "Title, description, tags, publish time and length."
+    },
+    "instagram": {
+     "s": "api",
+     "n": "Media fields",
+     "f": "caption, timestamp, permalink",
+     "src": "ig_media",
+     "u": "facts",
+     "d": "Caption, time and link. The API leaves out the length, so it comes from the matching video."
+    },
+    "facebook": {
+     "s": "api",
+     "n": "Reel fields",
+     "f": "description, created_time, length",
+     "src": "fb_reels",
+     "u": "facts",
+     "d": "Description, time and length."
+    },
+    "tiktok": {
+     "s": "api",
+     "n": "Post fields",
+     "f": "caption, create_time, video_duration",
+     "src": "tt_post",
+     "u": "facts",
+     "d": "Caption, time and length."
+    },
+    "x": {
+     "s": "paid",
+     "n": "Post fields",
+     "f": "text, created_at",
+     "src": "x_api",
+     "u": "facts",
+     "d": "Text and time."
+    },
+    "snapchat": {
+     "s": "approve",
+     "n": "Spotlight fields",
+     "f": "spotlights",
+     "src": "sc_api",
+     "u": "facts",
+     "d": "Description and time."
+    }
+   }
+  },
+  {
+   "g": "Posts and account",
+   "k": "followers",
+   "n": "Followers over time",
+   "cells": {
+    "youtube": {
+     "s": "on",
+     "n": "Subscribers",
+     "f": "statistics.subscriberCount",
+     "src": "yt_data",
+     "u": "count",
+     "d": "Rounded by YouTube. Checked every 10 minutes."
+    },
+    "instagram": {
+     "s": "api",
+     "n": "Followers",
+     "f": "followers_count",
+     "src": "ig_account",
+     "u": "count",
+     "d": "Checked every 10 minutes."
+    },
+    "facebook": {
+     "s": "api",
+     "n": "Followers",
+     "f": "followers_count",
+     "src": "fb_page",
+     "u": "count",
+     "d": "Checked every 10 minutes."
+    },
+    "tiktok": {
+     "s": "api",
+     "n": "Followers",
+     "f": "followers_count",
+     "src": "tt_account",
+     "u": "count",
+     "d": "Checked every 10 minutes, plus daily gains and losses."
+    },
+    "x": {
+     "s": "paid",
+     "n": "Followers",
+     "f": "public_metrics.followers_count",
+     "src": "x_api",
+     "u": "count",
+     "d": "Follower total."
+    },
+    "snapchat": {
+     "s": "approve",
+     "n": "Subscribers",
+     "f": "SUBSCRIBERS",
+     "src": "sc_api",
+     "u": "count",
+     "d": "Subscriber total."
+    }
+   }
+  },
+  {
+   "g": "Posts and account",
+   "k": "account_days",
+   "n": "Daily account totals",
+   "cells": {
+    "youtube": {
+     "s": "api",
+     "n": "Daily report",
+     "f": "dimensions=day",
+     "src": "yt_analytics",
+     "u": "per day",
+     "d": "Views, engaged views, watch time, likes, shares and subscribers for every day."
+    },
+    "instagram": {
+     "s": "api",
+     "n": "Daily insights",
+     "f": "views, reach, accounts_engaged",
+     "src": "ig_account",
+     "u": "per day",
+     "d": "Views, reach, engaged accounts and interactions, 90 days back."
+    },
+    "facebook": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "Meta dropped a number of Page metrics in June 2026. Added up from the reels instead."
+    },
+    "tiktok": {
+     "s": "api",
+     "n": "Daily metrics",
+     "f": "video_views, unique_video_views, profile_views",
+     "src": "tt_account",
+     "u": "per day",
+     "d": "Views, reached audience, profile views and follower changes, 60 days back."
+    },
+    "x": {
+     "s": "none",
+     "n": "Not offered",
+     "f": "",
+     "src": "",
+     "u": "",
+     "d": "Only on the Premium dashboard."
+    },
+    "snapchat": {
+     "s": "approve",
+     "n": "Profile stats",
+     "f": "PROFILE_VIEWS",
+     "src": "sc_api",
+     "u": "per day",
+     "d": "Profile views and subscribers."
+    }
+   }
+  }
+ ]
+}
