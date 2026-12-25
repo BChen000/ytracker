@@ -62,7 +62,7 @@ jobs:
           [ "$before" = "$(cat vault/tokens 2> /dev/null | sha256sum)" ] || echo "vault=changed" >> "$GITHUB_OUTPUT"
           cp -R store/. site/
           rm -rf site/raw
-          cp index.html hub.html metrics.json site/
+          cp -R index.html hub.html metrics.json cubes.js archivo.woff2 licenses.txt covers site/
 
       - name: Keep the refreshed sign-ins
         if: steps.record.outputs.vault == 'changed'

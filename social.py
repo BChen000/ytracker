@@ -25,6 +25,7 @@ TT = env('TT_API_BASE', 'https://open.tiktokapis.com/v2/')
 MCP = env('TT_MCP_URL', 'https://business-api.tiktok.com/open_mcp/tt-ads-mcp-organic-social')
 YTA = env('YT_ANALYTICS_BASE', 'https://youtubeanalytics.googleapis.com/v2/') + 'reports?'
 GOOGLE = env('YT_TOKEN_URL', 'https://oauth2.googleapis.com/token')
+YT = env('YT_API_BASE', 'https://www.googleapis.com/youtube/v3/')
 HOUR = 3_600_000
 DAY = 24 * HOUR
 MARKS = [HOUR * h for h in (1, 6, 24, 72, 168, 336, 720)]
@@ -73,8 +74,8 @@ class ApiError(Exception):
 
 
 def clean(text):
-    text = re.sub(r'(access_token|refresh_token|client_secret|code)=[^&\s"]+', r'\1=...', str(text))
-    return re.sub(r'(EAA[\w-]{12,}|ya29\.[\w.-]+|1//[\w-]{12,}|act\.[\w!.%-]+|rft\.[\w!.%-]+|eyJ[\w.-]{20,})', '...', text)[:240]
+    text = re.sub(r'(access_token|refresh_token|client_secret|code|key)=[^&\s"]+', r'\1=...', str(text))
+    return re.sub(r'(EAA[\w-]{12,}|AIza[\w-]{20,}|ya29\.[\w.-]+|1//[\w-]{12,}|act\.[\w!.%-]+|rft\.[\w!.%-]+|eyJ[\w.-]{20,})', '...', text)[:240]
 
 
 def once(url, data, headers):
@@ -284,7 +285,7 @@ def pull_instagram(tok, old, P):
         r = call(url)
         for m in r.get('data') or []:
             v = dict(known.get(m['id']) or {'id': m['id']})
-            v.update(title=(m.get('caption') or '').strip()[:300], url=m.get('permalink'), thumb=m.get('thumbnail_url') or (m.get('media_url') if m.get('media_type') != 'VIDEO' else None),
+            v.update(title=(m.get('caption') or '').strip()[:2200], url=m.get('permalink'), thumb=m.get('thumbnail_url') or (m.get('media_url') if m.get('media_type') != 'VIDEO' else None),
                      t=when(m.get('timestamp')), kind=m.get('media_type'))
             for field, name in (('like_count', 'likes'), ('comments_count', 'comments')):
                 if num(m.get(field)) is not None:
@@ -374,7 +375,7 @@ def pull_facebook(tok, old, P):
         for m in r.get('data') or []:
             v = dict(known.get(m['id']) or {'id': m['id']})
             link = m.get('permalink_url') or ''
-            v.update(title=(m.get('description') or '').strip()[:300], url='https://www.facebook.com' + link if link.startswith('/') else link, t=when(m.get('created_time')), dur=num(m.get('length')), kind='REEL')
+            v.update(title=(m.get('description') or '').strip()[:2200], url='https://www.facebook.com' + link if link.startswith('/') else link, t=when(m.get('created_time')), dur=num(m.get('length')), kind='REEL')
             for field in ('likes', 'comments'):
                 n = num(((m.get(field) or {}).get('summary') or {}).get('total_count'))
                 if n is not None:
@@ -500,7 +501,7 @@ def tiktok_deep(tok, old, P):
             r = tool(tok, 'account_user_post_list_get', fields=[n for n in ask if n not in named], max_count=20, **more)
         for m in r.get('videos') or r.get('list') or []:
             v = dict(known.get(m['item_id']) or {'id': m['item_id']})
-            v.update(title=(m.get('caption') or '').strip()[:300], url=(m.get('share_url') or '').split('?')[0], thumb=m.get('thumbnail_url'), t=when(m.get('create_time')), kind=m.get('media_type'), checked=NOW)
+            v.update(title=(m.get('caption') or '').strip()[:2200], url=(m.get('share_url') or '').split('?')[0], thumb=m.get('thumbnail_url'), t=when(m.get('create_time')), kind=m.get('media_type'), checked=NOW)
             if num(m.get('video_duration')):
                 v['dur'] = num(m['video_duration'])
             fine = {name: (round(num(m[n]) * 100, 2) if n == 'full_video_watched_rate' else num(m[n])) for n, name in TT_NAMES.items() if num(m.get(n)) is not None}
@@ -545,7 +546,7 @@ def tiktok_quick(tok, old):
         r = (call(TT + 'video/list/?fields=' + TT_DISPLAY, json.dumps({'max_count': 20, **({'cursor': cursor} if cursor else {})}).encode(), {**auth, 'Content-Type': 'application/json'}).get('data')) or {}
         for m in r.get('videos') or []:
             v = dict(known.get(m['id']) or {'id': m['id']})
-            v.update(title=(m.get('title') or m.get('video_description') or '').strip()[:300], url=(m.get('share_url') or '').split('?')[0], thumb=m.get('cover_image_url'), t=when(m.get('create_time')), dur=num(m.get('duration')), checked=NOW, quick=NOW)
+            v.update(title=(m.get('title') or m.get('video_description') or '').strip()[:2200], url=(m.get('share_url') or '').split('?')[0], thumb=m.get('cover_image_url'), t=when(m.get('create_time')), dur=num(m.get('duration')), checked=NOW, quick=NOW)
             for field, name in (('view_count', 'views'), ('like_count', 'likes'), ('comment_count', 'comments'), ('share_count', 'shares')):
                 if num(m.get(field)) is not None:
                     v[name] = num(m[field])
@@ -704,6 +705,35 @@ def merge(platform, got, old):
             'videos': sorted(got['videos'], key=lambda v: -(v.get('t') or 0)), 'vh': vh}
 
 
+def seeds(store):
+    out = {}
+    for name in sorted(os.listdir('seed-social')) if os.path.isdir('seed-social') else []:
+        d, path = load(os.path.join('seed-social', name)), os.path.join(store, 'social', name)
+        have = load(path)
+        if not have or (have.get('once') or 0) and have['once'] < d['once']:
+            write(path, d)
+            have = d
+        if have.get('once'):
+            out[(d['platform'], d['handle'])] = {'platform': d['platform'], 'handle': d['handle'], 'file': 'social/' + name, 'name': d['name'], 'avatar': d['avatar'], 'updated': have['updated'], 'once': have['once'], 'stats': have['stats'], 'error': None}
+    return out
+
+
+def texts(store, brands, key):
+    path = os.path.join(store, 'social', 'youtube-text.json')
+    have, ids = load(path), []
+    for b in brands:
+        ids += [v[0] for v in ((load(os.path.join(store, 'data', f"{b.get('youtube')}.json")).get('latest') or {}).get('videos') or []) if v[4]]
+    todo = sorted((i for i in ids if NOW - (have.get(i) or [0])[0] > DAY), key=lambda i: (have.get(i) or [0])[0])[:300]
+    for i in range(0, len(todo), 50):
+        part = todo[i:i + 50]
+        found = {x['id']: x['snippet'] for x in call(YT + 'videos?' + q(part='snippet', id=','.join(part), maxResults=50, key=key)).get('items') or []}
+        for vid in part:
+            have[vid] = [NOW, (found[vid].get('description') or '').strip()[:2200]] if vid in found else [NOW, (have.get(vid) or [0, ''])[1]]
+    if todo:
+        write(path, have)
+        print(f'{len(todo)} YouTube descriptions read')
+
+
 def explain(e):
     return ('Reconnect this account in Channel Hub. ' if getattr(e, 'auth', False) else '') + clean(e if isinstance(e, ApiError) else f'{type(e).__name__}: {e}')
 
@@ -768,6 +798,7 @@ def main():
                 path = os.path.join(store, 'social', f"{platform}-{re.sub(r'[^a-z0-9._-]', '_', name)}.json")
                 entry['file'] = os.path.relpath(path, store).replace(os.sep, '/')
                 old = load(path)
+                old = {} if old.get('once') else old
                 got, problem = {'instagram': pull_instagram, 'facebook': pull_facebook, 'tiktok': pull_tiktok}[platform](tok, old, P)
                 data = merge(platform, got, old)
                 write(path, data)
@@ -777,8 +808,13 @@ def main():
             entry = {**previous.get((platform, name), {}), **entry, 'error': explain(e), 'failed': NOW}
             print(f"::warning::{platform} @{name}: {entry['error']}")
         accounts[(platform, name)] = entry
-    for k, a in previous.items():
+    for k, a in {**previous, **seeds(store)}.items():
         accounts.setdefault(k, a)
+    if env('YT_API_KEY', ''):
+        try:
+            texts(store, brands, env('YT_API_KEY', ''))
+        except (ApiError, KeyError, ValueError, TypeError) as e:
+            print(f'::warning::YouTube descriptions: {explain(e)}')
     if key:
         if tokens != was:
             write(vault_path, lock(key, json.dumps(tokens).encode()))

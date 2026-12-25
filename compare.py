@@ -94,7 +94,8 @@ def marks(born, now_views, points, H, reacts, late=0):
 
 
 def words(text):
-    text = re.sub(r'#\w+', ' ', (text or '').lower())
+    text = (text or '').split('\n')[0]
+    text = re.sub(r'#\w+', ' ', text.lower())
     drop = {'marble', 'marbles', 'play', 'plays', 'played', 'playing', 'the', 'and', 'with', 'but', 'its', 'for', 'this', 'that', 'one', 'can', 'you', 'little', 'by', 'on', 'of', 'in', 'to', 'it', 'is', 'as', 'a', 'an', 'vs', 'song', 'high'}
     return {w for w in re.findall(r"[\wäöüéèê]+", text.replace("'", '')) if len(w) > 1 and w not in drop}
 
@@ -106,8 +107,8 @@ def code(platform, v):
     return str(v['id'])
 
 
-def gather(store, brands):
-    posts = {}
+def gather(store, brands, notes):
+    posts, texts = {}, load(os.path.join(store, 'social', 'youtube-text.json'), {})
     for b in brands:
         cid = b.get('youtube')
         d = load(os.path.join(store, 'data', f'{cid}.json'), None) if cid else None
@@ -116,7 +117,7 @@ def gather(store, brands):
             if not short:
                 continue
             posts[f'youtube:{vid}'] = {
-                'brand': b['name'], 'p': 'youtube', 'id': vid, 'title': title, 'thumb': thumb, 't': born, 'dur': r[8] if len(r) > 8 else None, 'url': f'https://www.youtube.com/shorts/{vid}',
+                'brand': b['name'], 'p': 'youtube', 'id': vid, 'title': title, 'text': (texts.get(vid) or [0, None])[1], 'thumb': thumb, 't': born, 'dur': r[8] if len(r) > 8 else None, 'url': f'https://www.youtube.com/shorts/{vid}',
                 'n': [views, likes, comments, None, None],
                 'm': marks(born, views, [p[:2] for p in d.get('vh', {}).get(vid) or []], d.get('vhour', {}).get(vid), d.get('vlc', {}).get(vid)),
             }
@@ -127,14 +128,18 @@ def gather(store, brands):
             for v in (d or {}).get('videos') or []:
                 if v.get('gone'):
                     continue
-                born = v.get('t') or 0
+                born, text, key = v.get('t') or 0, (v.get('title') or '').strip(), f'{p}:{code(p, v)}'
                 seen = [[(t - born) / 1000, n] for t, n in d.get('vh', {}).get(v['id']) or [] if t >= born]
                 if seen and born:
                     seen.insert(0, [0, 0])
-                posts[f'{p}:{code(p, v)}'] = {
-                    'brand': b['name'], 'p': p, 'id': str(v['id']), 'title': v.get('title') or '', 'thumb': v.get('thumb'), 't': born, 'dur': v.get('dur'), 'url': v.get('url'),
+                posts[key] = {
+                    'brand': b['name'], 'p': p, 'id': str(v['id']), 'title': text.split('\n')[0], 'text': text, 'thumb': v.get('thumb'), 't': born, 'dur': v.get('dur'), 'url': v.get('url'),
                     'n': [v.get(k) for k in ('views', 'likes', 'comments', 'shares', 'saves')], 'm': marks(born, v.get('views'), seen, None, None, late),
                 }
+    for key, extra in notes.items():
+        if key in posts:
+            posts[key]['cut'] = {k: extra[k] for k in ('parts', 'zoom', 'cut') if extra.get(k)}
+            posts[key]['dur'] = posts[key]['dur'] or extra.get('seconds')
     return posts
 
 
@@ -175,9 +180,10 @@ def link(posts, old, fixed):
             mine, best = words(p['title']), []
             for i, c in enumerate(groups):
                 mates = [posts[k] for k in c['keys'] if k in posts]
-                if not mates or mates[0]['brand'] != p['brand'] or any(m['p'] == p['p'] for m in mates):
+                if not mates or mates[0]['brand'] != p['brand']:
                     continue
-                score = max(len(mine & words(m['title'])) / (len(mine | words(m['title'])) or 1) for m in mates)
+                again = any(m['p'] == p['p'] for m in mates)
+                score = (.6 if again else 1) * max(len(mine & words(m['title'])) / (len(mine | words(m['title'])) or 1) for m in mates)
                 best.append((score, i))
             best.sort(reverse=True)
             if best and best[0][0] >= .5 and (len(best) == 1 or best[0][0] >= 1.4 * best[1][0]):
@@ -215,10 +221,11 @@ def main():
         sys.exit('usage: compare.py path/to/store')
     store = sys.argv[1]
     brands = load('brands.json', {}).get('brands') or []
-    fixed = load('links.json', {}).get('links') or []
+    mine = load('links.json', {})
+    fixed, notes = mine.get('links') or [], mine.get('notes') or {}
     path = os.path.join(store, 'content.json')
     old = load(path, {}).get('items') or []
-    posts = gather(store, brands)
+    posts = gather(store, brands, notes)
     if not posts:
         print('::warning::No videos to compare yet.')
         return
@@ -243,13 +250,14 @@ def main():
             continue
         main_post = next((p for p in here if p['p'] == 'youtube'), min(here, key=lambda p: p['t'] or 0))
         items.append({
-            'id': g['id'], 'how': g['how'], 'brand': main_post['brand'], 'title': main_post['title'], 'thumb': main_post['thumb'], 't': main_post['t'], 'dur': main_post['dur'],
-            'posts': {p['p']: {'k': k.split(':', 1)[1], 'id': p['id'], 'u': p['url'], 't': p['t'], 'n': p['n'], 'm': p['m'], 'r': p.get('r') or {}} for k in g['keys'] if k in posts for p in [posts[k]]},
+            'id': g['id'], 'how': g['how'], 'brand': main_post['brand'], 'title': main_post['title'], 'thumb': main_post['thumb'], 't': min(p['t'] or NOW for p in here), 'dur': main_post['dur'],
+            'posts': [{'p': p['p'], 'k': k.split(':', 1)[1], 'id': p['id'], 'u': p['url'], 't': p['t'], 'title': p['title'], 'text': p['text'], 'thumb': p['thumb'], 'dur': p['dur'], **(p.get('cut') or {}), 'n': p['n'], 'm': p['m'], 'r': p.get('r') or {}}
+                      for k, p in sorted(((k, posts[k]) for k in g['keys'] if k in posts), key=lambda kp: (PLATFORMS.index(kp[1]['p']), kp[1]['t'] or 0))],
         })
     items.sort(key=lambda x: -(x['t'] or 0))
     write(path, {'v': 1, 'updated': NOW, 'items': kept})
-    write(os.path.join(store, 'compare.json'), {'v': 1, 'updated': NOW, 'marks': [m[0] for m in MARKS], 'items': items})
-    multi = sum(len(x['posts']) > 1 for x in items)
+    write(os.path.join(store, 'compare.json'), {'v': 2, 'updated': NOW, 'marks': [m[0] for m in MARKS], 'items': items})
+    multi = sum(len({p['p'] for p in x['posts']}) > 1 for x in items)
     print(f'{len(items)} videos, {multi} on more than one platform.')
 
 
