@@ -1,5 +1,5 @@
 import {
-  ACESFilmicToneMapping, AdditiveBlending, BackSide, BoxGeometry, CanvasTexture, CatmullRomCurve3, CircleGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, Group, HemisphereLight, InstancedMesh,
+  ACESFilmicToneMapping, AdditiveBlending, BackSide, BoxGeometry, CatmullRomCurve3, CircleGeometry, Color, CylinderGeometry, DataTexture, DirectionalLight, DoubleSide, Group, HemisphereLight, InstancedMesh, LinearFilter,
   Matrix4, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, PMREMGenerator, PerspectiveCamera, PlaneGeometry, PointLight, Quaternion, Scene, ShadowMaterial, Sprite, SpriteMaterial,
   SRGBColorSpace, TorusGeometry, TubeGeometry, VSMShadowMap, Vector3, WebGLRenderer
 } from 'three';
@@ -7,13 +7,13 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 
 const V = (x, y, z) => new Vector3(x, y, z), UP = V(0, 1, 0);
 
-function glowTexture() {
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.18, 'rgba(255,255,255,.55)'); r.addColorStop(.45, 'rgba(255,255,255,.14)'); r.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = r; g.fillRect(0, 0, 128, 128);
-  return new CanvasTexture(c);
+function light(n, alpha) {
+  const d = new Uint8Array(n * n * 4).fill(255), t = new DataTexture(d, n, n);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) d[(y * n + x) * 4 + 3] = Math.round(255 * Math.min(1, Math.max(0, alpha((x + .5) / n, (y + .5) / n))));
+  t.magFilter = t.minFilter = LinearFilter; t.needsUpdate = true; return t;
 }
+function fade(r, stops) { for (let k = 1; k < stops.length; k++) if (r <= stops[k][0]) { const [a, u] = stops[k - 1], [b, v] = stops[k]; return u + (v - u) * (r - a) / (b - a); } return 0; }
+const HALO = [[0, 1], [.18, .55], [.45, .14], [1, 0]], WASH = [[0, .95], [.16, .6], [.42, .16], [1, 0]], soft = z => 1 / (1 + Math.exp(-1.702 * z));
 
 function flat(geometry, r) {
   const p = geometry.attributes.position, n = geometry.attributes.normal, q = [0, 0, 0];
@@ -32,7 +32,7 @@ function studio(renderer, dark) {
 export function cubes(canvas, { dark = false, still = false } = {}) {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.outputColorSpace = SRGBColorSpace; renderer.toneMapping = ACESFilmicToneMapping; renderer.toneMappingExposure = dark ? 1.05 : 1; renderer.shadowMap.enabled = true; renderer.shadowMap.type = VSMShadowMap;
-  const scene = new Scene(), camera = new PerspectiveCamera(24, 2, .1, 100), glow = glowTexture(), root = new Group(), home = V(0, 0, 0), look = V(0, .3, .1), AIM = V(0, .46, .89).normalize();
+  const scene = new Scene(), camera = new PerspectiveCamera(24, 2, .1, 100), glow = light(128, (u, v) => fade(Math.hypot(u - .5, v - .5) / .5, HALO)), root = new Group(), home = V(0, 0, 0), look = V(0, .3, .1), AIM = V(0, .46, .89).normalize();
   scene.environment = studio(renderer, dark); scene.add(root);
   const sun = new DirectionalLight('#fff', dark ? 1.1 : 2.1); sun.position.set(-4.5, 9, 3.5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 9; sun.shadow.blurSamples = 20; sun.shadow.bias = -.0006;
   Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 6, bottom: -6, near: 1, far: 24 }); scene.add(sun, new HemisphereLight('#fff', dark ? '#000' : '#c9cccb', dark ? .12 : .5));
@@ -48,16 +48,16 @@ export function cubes(canvas, { dark = false, still = false } = {}) {
 
   function leds(group, values, color, on) {
     const m = new InstancedMesh(cell, new MeshBasicMaterial({ toneMapped: false }), 64), M = new Matrix4(), hot = new Color(color), off = new Color(dark ? '#17191a' : '#1b1e1d'), top = Math.max(...values, 0) || 1;
-    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.filter = 'blur(7px)'; g.fillStyle = color;
-    for (let x = 0; x < 8; x++) { const h = on && values[x] > 0 ? Math.max(1, Math.round(values[x] / top * 8)) : 0; for (let y = 0; y < 8; y++) { const k = x * 8 + y, lit = y < h; M.setPosition((x - 3.5) * .098, .5, (3.5 - y) * .098); m.setMatrixAt(k, M); m.setColorAt(k, lit ? hot : off); if (lit) g.fillRect(14 + x * 12.6, 14 + (7 - y) * 12.6, 11, 11); } }
+    const dots = [];
+    for (let x = 0; x < 8; x++) { const h = on && values[x] > 0 ? Math.max(1, Math.round(values[x] / top * 8)) : 0; for (let y = 0; y < 8; y++) { const k = x * 8 + y, lit = y < h; M.setPosition((x - 3.5) * .098, .5, (3.5 - y) * .098); m.setMatrixAt(k, M); m.setColorAt(k, lit ? hot : off); if (lit) dots.push([x, y]); } }
     group.add(m);
-    if (on) { const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; const haze = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: t, transparent: true, blending: AdditiveBlending, depthWrite: false, opacity: .4, toneMapped: false })); haze.rotation.x = -Math.PI / 2; haze.position.y = .512; group.add(haze); }
+    if (on && dots.length) { const N = 48, S = .055, row = Array.from({ length: 8 }, (_, k) => Array.from({ length: N }, (_, i) => { const a = .109 + k * .0984, p = (i + .5) / N; return soft((p - a) / S) - soft((p - a - .086) / S); })), t = light(N, (u, v) => { const i = Math.floor(u * N), j = Math.floor(v * N); let n = 0; for (const [x, y] of dots) n += row[x][i] * row[y][j]; return n; }), haze = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: t, color, transparent: true, blending: AdditiveBlending, depthWrite: false, opacity: .4, toneMapped: false })); haze.rotation.x = -Math.PI / 2; haze.position.y = .512; group.add(haze); }
   }
 
   function jack(group, face, u, v, color, lit, wash = lit) {
     const g = new Group(), r = new Mesh(ring, new MeshPhysicalMaterial({ color: lit ? color : dark ? '#3a3d3e' : '#4a4d4c', roughness: .35, clearcoat: .6, emissive: lit ? color : '#000', emissiveIntensity: lit ? .55 : 0 })), d = new Mesh(disc, hole); d.position.z = -.004; g.add(r, d);
     if (face === 'left') { g.position.set(u, v, .502); } else { g.position.set(.502, v, -u); g.rotation.y = Math.PI / 2; } group.add(g);
-    if (wash) { const c = document.createElement('canvas'); c.width = c.height = 160; const q = c.getContext('2d'), X = (u + .5) * 160, Y = (.5 - v) * 160, w = q.createRadialGradient(X, Y, 0, X, Y, 84); w.addColorStop(0, 'rgba(255,255,255,.95)'); w.addColorStop(.16, 'rgba(255,255,255,.6)'); w.addColorStop(.42, 'rgba(255,255,255,.16)'); w.addColorStop(1, 'rgba(255,255,255,0)'); q.fillStyle = w; q.fillRect(0, 0, 160, 160); const t = new CanvasTexture(c), m = new Mesh(new PlaneGeometry(.94, .94), new MeshBasicMaterial({ map: t, color, transparent: true, blending: AdditiveBlending, depthWrite: false, opacity: .8, toneMapped: false })); if (face === 'left') m.position.z = .5012; else { m.position.x = .5012; m.rotation.y = Math.PI / 2; } group.add(m); g.userData.wash = m; }
+    if (wash) { const t = light(96, (x, y) => fade(Math.hypot(x - u - .5, y - v - .5) / .525, WASH)), m = new Mesh(new PlaneGeometry(.94, .94), new MeshBasicMaterial({ map: t, color, transparent: true, blending: AdditiveBlending, depthWrite: false, opacity: .8, toneMapped: false })); if (face === 'left') m.position.z = .5012; else { m.position.x = .5012; m.rotation.y = Math.PI / 2; } group.add(m); g.userData.wash = m; }
     return g;
   }
 

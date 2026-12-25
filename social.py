@@ -528,7 +528,7 @@ def tiktok_deep(tok, old, P):
         raw('tiktok', 'audience', r)
         P['parts'] = {**(P.get('parts') or {}), **{k: [NOW, r.get(k)] if r.get(k) else [NOW, None, 'TikTok shows this from 100 followers'] for k in TT_WHO[7:]}}
         P['advanced'], P['daily_at'] = r.get('has_advanced_access'), NOW
-    return {**who(me.get('username'), me.get('display_name'), me.get('profile_image'), me.get('followers_count'), me.get('videos_count'), me.get('username'), rest(seen, old, not cursor)), 'late': 48}
+    return {**who(me.get('username'), me.get('display_name'), me.get('profile_image'), me.get('followers_count'), me.get('videos_count'), me.get('username'), rest(seen, old, not cursor)), 'late': 0}
 
 
 def tiktok_quick(tok, old):
