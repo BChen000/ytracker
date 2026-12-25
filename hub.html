@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>All channels</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231a1a19'/%3E%3Cpath d='M7 22l6-7 5 3 7-9' fill='none' stroke='%2300c805' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+:root { color-scheme: light; --page: #fff; --surface: #fff; --raised: #f2f2f1; --text: #0a0a0a; --text-2: #5b5b58; --muted: #73736f; --grid: #efefed; --border: rgba(10,10,10,.1); --good: #00873c; --bad: #d6311b; --youtube: #2a78d6; --instagram: #e87ba4; --tiktok: #eda100; }
+@media (prefers-color-scheme: dark) { :root { color-scheme: dark; --page: #000; --surface: #0e0e0e; --raised: #1b1b1b; --text: #fff; --text-2: #a8a8a4; --muted: #84847f; --grid: #191919; --border: rgba(255,255,255,.12); --good: #00c805; --bad: #ff5000; --youtube: #3987e5; --instagram: #d55181; --tiktok: #c98500; } }
+* { box-sizing: border-box; }
+html { background: var(--page); color: var(--text); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", system-ui, sans-serif; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+body { margin: 0; }
+[hidden] { display: none !important; }
+a { color: inherit; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
+:focus-visible { outline: 2px solid var(--youtube); outline-offset: 2px; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 28px 24px 64px; }
+.layout { display: grid; grid-template-columns: minmax(0,1fr) 300px; gap: 48px; align-items: start; }
+h1 { font-size: 24px; font-weight: 650; letter-spacing: -.015em; margin: 0; }
+h2 { font-size: 20px; font-weight: 650; letter-spacing: -.01em; margin: 0 0 16px; }
+.sub { margin: 2px 0 18px; color: var(--text-2); font-size: 13px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+.chip { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--border); border-radius: 999px; padding: 6px 14px; font-size: 13px; font-weight: 600; color: var(--text-2); }
+.chip:hover { background: var(--raised); }
+.chip[aria-pressed=true] { background: var(--text); color: var(--page); border-color: transparent; }
+.dot { width: 9px; height: 9px; border-radius: 3px; flex: none; display: inline-block; }
+.total { font-size: clamp(44px,7.5vw,64px); font-weight: 600; letter-spacing: -.025em; line-height: 1.05; }
+.change { font-size: 15px; font-weight: 650; margin-top: 6px; }
+.change span { color: var(--text-2); font-weight: 500; margin-left: 6px; }
+.up { color: var(--good); } .down { color: var(--bad); } .flat { color: var(--text-2); }
+.note { color: var(--text-2); font-size: 13px; margin: 6px 0 0; }
+.chart { position: relative; margin-top: 18px; height: 260px; touch-action: pan-y; }
+.chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.chart text { fill: var(--muted); font-size: 11px; }
+.tip { position: absolute; top: 0; pointer-events: none; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 8px 11px; font-size: 12px; white-space: nowrap; box-shadow: 0 8px 28px rgba(0,0,0,.25); z-index: 3; }
+.tip b { display: block; font-size: 15px; }
+.tip span { color: var(--text-2); }
+.tip .r { display: flex; align-items: center; gap: 7px; }
+.tip .r i { width: 12px; height: 2px; border-radius: 2px; }
+.bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.tabs { display: flex; gap: 2px; }
+.tab { padding: 8px 12px; font-size: 13px; font-weight: 650; color: var(--text-2); border-bottom: 2px solid transparent; }
+.tab[aria-pressed=true] { color: var(--text); border-color: var(--text); }
+select { font: inherit; font-size: 13px; color: var(--text); background: var(--page); border: 1px solid var(--border); border-radius: 10px; padding: 7px 10px; }
+section { border-top: 1px solid var(--border); padding-top: 26px; margin-top: 34px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit,minmax(215px,1fr)); gap: 14px; }
+.tile { border: 1px solid var(--border); border-radius: 16px; padding: 16px; background: var(--surface); min-width: 0; }
+.tile.off { border-style: dashed; background: none; }
+.tile .h { display: flex; align-items: center; gap: 8px; font-weight: 650; }
+.tile .h a { margin-left: auto; color: var(--text-2); font-weight: 500; font-size: 12px; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile .big { font-size: 26px; font-weight: 650; letter-spacing: -.02em; margin-top: 10px; }
+.tile .d { font-size: 13px; font-weight: 600; }
+.tile dl { display: grid; grid-template-columns: 1fr auto; gap: 5px 10px; margin: 12px 0 0; font-size: 13px; }
+.tile dt { color: var(--text-2); } .tile dd { margin: 0; font-weight: 600; text-align: right; }
+.tile p { color: var(--text-2); font-size: 13px; margin: 8px 0 0; }
+.warn { color: var(--bad) !important; }
+.side { border: 1px solid var(--border); border-radius: 16px; background: var(--surface); overflow: hidden; }
+.side h2 { font-size: 15px; margin: 0; padding: 15px 16px; }
+.brand { width: 100%; display: grid; grid-template-columns: minmax(0,1fr) 62px auto; align-items: center; gap: 12px; padding: 13px 16px; border-top: 1px solid var(--border); }
+.brand:hover, .brand[aria-pressed=true] { background: var(--raised); }
+.brand b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brand .p { display: flex; gap: 4px; margin-top: 5px; }
+.brand .p i { width: 8px; height: 8px; border-radius: 3px; background: var(--grid); }
+.brand .n { text-align: right; font-weight: 600; }
+.brand .n small { display: block; font-size: 12px; }
+.tw { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th { text-align: right; font-size: 12px; font-weight: 500; color: var(--text-2); padding: 0 0 9px 16px; white-space: nowrap; }
+th button { font-weight: 500; } th[aria-sort] button { color: var(--text); font-weight: 650; }
+td { border-top: 1px solid var(--border); padding: 9px 0 9px 16px; text-align: right; white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; padding-left: 0; }
+.vid { display: flex; align-items: center; gap: 11px; min-width: 230px; max-width: 360px; }
+.vid img, .vid .ph { width: 30px; height: 44px; border-radius: 6px; object-fit: cover; background: var(--raised); flex: none; }
+.vid a { font-weight: 600; text-decoration: none; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; line-height: 1.3; }
+.vid a:hover { text-decoration: underline; }
+.vid small { color: var(--text-2); display: flex; align-items: center; gap: 5px; margin-top: 2px; }
+.more { margin-top: 14px; border: 1px solid var(--border); border-radius: 999px; padding: 7px 16px; font-size: 13px; font-weight: 600; }
+details { margin-top: 14px; color: var(--text-2); font-size: 13px; }
+details table { color: var(--text); max-width: 420px; margin-top: 10px; }
+@media (max-width: 900px) { .layout { grid-template-columns: minmax(0,1fr); gap: 28px; } .side { order: -1; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="layout">
+    <main>
+      <h1 id="title">All brands</h1>
+      <p class="sub" id="sub">Loading</p>
+      <div class="chips" id="chips"></div>
+      <div class="total" id="total">–</div>
+      <div class="change" id="change"></div>
+      <p class="note" id="note"></p>
+      <div class="chart" id="chart"></div>
+      <div class="bar">
+        <div class="tabs" id="ranges"></div>
+        <select id="metric" aria-label="Number to chart">
+          <option value="views">Views</option><option value="followers">Followers</option><option value="likes">Likes</option><option value="comments">Comments</option>
+        </select>
+      </div>
+      <details><summary>Chart data</summary><div class="tw" id="data"></div></details>
+      <section><h2>By platform</h2><div class="tiles" id="tiles"></div></section>
+      <section><h2>Videos</h2><div class="tw" id="videos"></div><button class="more" id="more" hidden>Show more</button></section>
+    </main>
+    <aside class="side"><h2>Brands</h2><div id="brands"></div></aside>
+  </div>
+</div>
+<script>
+'use strict';
+const NAMES = { youtube: 'YouTube', instagram: 'Instagram', tiktok: 'TikTok' };
+const PLATFORMS = Object.keys(NAMES);
+const REMOTE = 'https://bchen000.github.io/ytracker/';
+const asked = new URLSearchParams(location.search).get('data');
+const BASE = asked || (location.hostname.endsWith('github.io') ? './' : REMOTE);
+const HOUR = 3600e3, DAY = 24 * HOUR;
+const RANGES = [['1D', DAY], ['1W', 7 * DAY], ['1M', 30 * DAY], ['ALL', 0]];
+const COL = { views: 1, followers: 2, likes: 3, comments: 4 };
+const S = { brand: 'all', platform: 'all', range: '1W', metric: 'views', sort: 'views', desc: true, shown: 25, accounts: [], brands: [], updated: 0 };
+try { Object.assign(S, JSON.parse(localStorage.getItem('hub-view') || '{}')); } catch (e) {}
+const $ = id => document.getElementById(id);
+const full = n => n == null ? '–' : Math.round(n).toLocaleString('en-US');
+const short = n => n == null ? '–' : Math.abs(n) < 10000 ? full(n) : new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
+const plus = n => (n > 0 ? '+' : n < 0 ? '−' : '') + short(Math.abs(n));
+const tone = n => n > 0 ? 'up' : n < 0 ? 'down' : 'flat';
+
+function el(tag, props, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'on') for (const [e, f] of Object.entries(v)) n.addEventListener(e, f);
+    else if (k === 'style') n.style.cssText = v;
+    else if (k in n && k !== 'list') n[k] = v;
+    else n.setAttribute(k, v);
+  }
+  n.append(...kids.filter(k => k != null));
+  return n;
+}
+function svg(tag, attrs) {
+  const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  return n;
+}
+async function get(path) {
+  const r = await fetch(BASE + path + '?t=' + Math.floor(Date.now() / 60000), { cache: 'no-store' });
+  if (!r.ok) throw Object.assign(new Error(path + ' ' + r.status), { status: r.status });
+  return r.json();
+}
+function at(points, t, col) {
+  let lo = 0, hi = points.length - 1, best = null;
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (points[m][0] <= t) { best = m; lo = m + 1; } else hi = m - 1; }
+  for (let i = best == null ? 0 : best; i >= 0; i--) if (points[i][col] != null) return points[i][col];
+  for (const p of points) if (p[col] != null) return p[col];
+  return null;
+}
+function fromYouTube(d) {
+  const l = d.latest, samples = d.samples.map(p => p.slice(0, 5));
+  samples.push([l.t, l.total, l.subs, l.likes, l.comments]);
+  const videos = l.videos.map(v => {
+    const hours = ((d.vhour || {})[v[0]] || {}).b;
+    const day = v[3] > l.t - DAY ? v[5] : hours ? Math.round(hours.reduce((n, b) => n + (b[1] + b[2]) * Math.max(0, Math.min(1, (b[0] + HOUR - (l.t - DAY)) / HOUR)), 0)) : null;
+    return { id: v[0], title: v[1], url: 'https://www.youtube.com/watch?v=' + v[0], thumb: 'https://i.ytimg.com/vi/' + v[0] + '/mqdefault.jpg', t: v[3], views: v[5], likes: v[6], comments: v[7], day, platform: 'youtube' };
+  });
+  return { platform: 'youtube', handle: (d.channel.handle || '').replace('@', ''), name: d.channel.title, link: 'https://www.youtube.com/channel/' + d.channel.id, updated: d.updated, samples, videos, stats: { views: l.total, followers: l.subs, likes: l.likes, comments: l.comments, uploads: l.videos.length } };
+}
+function fromSocial(d, entry) {
+  const videos = d.videos.map(v => {
+    const pts = d.vh[v.id] || [], cut = d.updated - DAY;
+    return { ...v, platform: d.platform, day: v.views == null ? null : v.t > cut ? v.views : pts.length && pts[0][0] <= cut ? v.views - at(pts, cut, 1) : null };
+  });
+  const link = d.platform === 'tiktok' ? 'https://www.tiktok.com/@' + d.handle : 'https://www.instagram.com/' + d.handle + '/';
+  return { platform: d.platform, handle: d.handle, name: d.name, link, updated: d.updated, samples: d.samples, videos, stats: d.stats, error: entry.error };
+}
+async function load() {
+  const index = await get('channels.json');
+  let social = { brands: [], accounts: [] };
+  try { social = await get('social.json'); } catch (e) { if (e.status !== 404) throw e; }
+  const wanted = social.brands.length ? social.brands : index.channels.map(c => ({ name: c.title, youtube: c.id }));
+  const used = new Set(wanted.map(b => b.youtube));
+  for (const c of index.channels) if (!used.has(c.id)) wanted.push({ name: c.title, youtube: c.id });
+  const accounts = [];
+  await Promise.all(wanted.flatMap(b => [
+    b.youtube && index.channels.some(c => c.id === b.youtube) && get('data/' + b.youtube + '.json').then(d => accounts.push({ ...fromYouTube(d), brand: b.name })),
+    ...['instagram', 'tiktok'].map(p => {
+      const e = b[p] && social.accounts.find(a => a.platform === p && a.handle === b[p].toLowerCase().replace('@', ''));
+      if (!e) return null;
+      if (!e.stats) { accounts.push({ platform: p, handle: e.handle, brand: b.name, error: e.error, samples: [], videos: [], stats: {} }); return null; }
+      return get(e.file).then(d => accounts.push({ ...fromSocial(d, e), brand: b.name }));
+    })
+  ].filter(Boolean)));
+  S.brands = wanted;
+  S.accounts = accounts;
+  S.updated = Math.max(...accounts.map(a => a.updated || 0));
+  if (S.brand !== 'all' && !wanted.some(b => b.name === S.brand)) S.brand = 'all';
+}
+const pick = (brand, platform) => S.accounts.filter(a => (brand === 'all' || a.brand === brand) && (platform === 'all' || a.platform === platform));
+function sumAt(list, t, col) {
+  let sum = null;
+  for (const a of list) { const v = a.samples.length ? at(a.samples, t, col) : null; if (v != null) sum = (sum || 0) + v; }
+  return sum;
+}
+function series(list, col, span, n) {
+  const live = list.filter(a => a.samples.length);
+  if (!live.length) return [];
+  const end = Math.max(...live.map(a => a.samples[a.samples.length - 1][0]));
+  const start = Math.max(span ? end - span : 0, Math.min(...live.map(a => a.samples[0][0])));
+  const out = [];
+  for (let i = 0; i < n; i++) { const t = start + (end - start) * i / (n - 1); out.push([t, sumAt(live, t, col)]); }
+  return out.filter(p => p[1] != null);
+}
+const day = (list, key) => { const p = series(list, COL[key], DAY, 2); return p.length > 1 ? p[1][1] - p[0][1] : 0; };
+const when = (t, span) => new Date(t).toLocaleString('en-US', span && span <= DAY ? { hour: 'numeric', minute: '2-digit' } : { month: 'short', day: 'numeric' });
+function nice(lo, hi) {
+  const raw = (hi - lo) / 4 || 1, mag = 10 ** Math.floor(Math.log10(raw)), step = Math.max(1, [1, 2, 2.5, 5, 10].map(k => k * mag).find(k => k >= raw));
+  const a = Math.floor(lo / step) * step, out = [];
+  for (let v = a; v < hi + step * .999; v += step) out.push(v);
+  return out;
+}
+function spark(points) {
+  const s = svg('svg', { viewBox: '0 0 62 24', width: 62, height: 24, 'aria-hidden': 'true' });
+  if (points.length < 2) return s;
+  const ys = points.map(p => p[1]), lo = Math.min(...ys), hi = Math.max(...ys);
+  s.append(svg('path', { d: points.map((p, i) => (i ? 'L' : 'M') + (i / (points.length - 1) * 60 + 1).toFixed(1) + ' ' + (hi === lo ? 12 : 21 - (p[1] - lo) / (hi - lo) * 18).toFixed(1)).join(''), fill: 'none', stroke: hi === lo ? 'var(--muted)' : 'var(--good)', 'stroke-width': 1.6, 'stroke-linejoin': 'round' }));
+  return s;
+}
+function chart(list, points, span) {
+  const box = $('chart'); box.replaceChildren();
+  if (points.length < 2) { box.append(el('p', { className: 'note', textContent: 'The line starts after a few recordings.' })); return; }
+  const W = box.clientWidth, H = 260, R = 56, B = 24, ys = points.map(p => p[1]);
+  const ticks = nice(Math.min(...ys), Math.max(...ys)), lo = ticks[0], hi = ticks[ticks.length - 1];
+  const x = t => (t - points[0][0]) / (points[points.length - 1][0] - points[0][0] || 1) * (W - R - 6), y = v => 8 + (H - B - 16) * (1 - (v - lo) / (hi - lo || 1));
+  const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `${S.metric} over time, now ${full(ys[ys.length - 1])}` });
+  for (const v of ticks) { s.append(svg('line', { x1: 0, x2: W - R, y1: y(v), y2: y(v), stroke: 'var(--grid)' })); const t = svg('text', { x: W, y: y(v) + 4, 'text-anchor': 'end' }); t.textContent = short(v); s.append(t); }
+  const marks = Math.max(2, Math.min(5, Math.floor(W / 130)));
+  for (let i = 0; i < marks; i++) { const t0 = points[0][0] + (points[points.length - 1][0] - points[0][0]) * i / (marks - 1), t = svg('text', { x: x(t0), y: H - 4, 'text-anchor': i ? i === marks - 1 ? 'end' : 'middle' : 'start' }); t.textContent = when(t0, span); s.append(t); }
+  const rise = ys[ys.length - 1] - ys[0], ink = rise < 0 ? 'var(--bad)' : rise ? 'var(--good)' : 'var(--muted)';
+  s.append(svg('path', { d: points.map((p, i) => (i ? 'L' : 'M') + x(p[0]).toFixed(1) + ' ' + y(p[1]).toFixed(1)).join(''), fill: 'none', stroke: ink, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+  const last = points[points.length - 1];
+  s.append(svg('circle', { cx: x(last[0]), cy: y(last[1]), r: 4.5, fill: ink, stroke: 'var(--page)', 'stroke-width': 2 }));
+  const hair = svg('line', { y1: 0, y2: H - B, stroke: 'var(--muted)', visibility: 'hidden' }), dot = svg('circle', { r: 4.5, fill: ink, stroke: 'var(--page)', 'stroke-width': 2, visibility: 'hidden' });
+  s.append(hair, dot); box.append(s);
+  const tip = el('div', { className: 'tip', hidden: true }); box.append(tip);
+  const show = px => {
+    let k = 0; for (let i = 1; i < points.length; i++) if (Math.abs(x(points[i][0]) - px) < Math.abs(x(points[k][0]) - px)) k = i;
+    const p = points[k];
+    for (const n of [hair, dot]) n.setAttribute('visibility', 'visible');
+    hair.setAttribute('x1', x(p[0])); hair.setAttribute('x2', x(p[0])); dot.setAttribute('cx', x(p[0])); dot.setAttribute('cy', y(p[1]));
+    tip.replaceChildren(el('b', { textContent: full(p[1]) }), el('span', { textContent: new Date(p[0]).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) }));
+    const on = PLATFORMS.filter(n => list.some(a => a.platform === n && a.samples.length));
+    if (on.length > 1) for (const n of on) tip.append(el('div', { className: 'r' }, el('i', { style: `background:var(--${n})` }), el('b', { style: 'font-size:12px', textContent: full(sumAt(list.filter(a => a.platform === n), p[0], COL[S.metric])) }), el('span', { textContent: NAMES[n] })));
+    tip.hidden = false; tip.style.left = Math.max(0, Math.min(W - tip.offsetWidth, x(p[0]) + 14)) + 'px';
+    if (x(p[0]) + 14 + tip.offsetWidth > W) tip.style.left = Math.max(0, x(p[0]) - 14 - tip.offsetWidth) + 'px';
+  };
+  box.onpointermove = e => show(e.clientX - box.getBoundingClientRect().left);
+  box.onpointerleave = () => { tip.hidden = true; for (const n of [hair, dot]) n.setAttribute('visibility', 'hidden'); };
+}
+function tile(platform, list) {
+  const rows = list.filter(a => a.platform === platform), head = el('div', { className: 'h' }, el('i', { className: 'dot', style: `background:var(--${platform})` }), NAMES[platform]);
+  const wanted = S.brands.filter(b => (S.brand === 'all' || b.name === S.brand) && b[platform]);
+  if (!rows.length) return el('div', { className: 'tile off' }, head, el('p', { textContent: wanted.length ? 'Waiting to be connected. Open Channel Hub on your Mac, then Setup.' : 'No account added yet.' }));
+  if (rows.length === 1 && rows[0].link) head.append(el('a', { href: rows[0].link, target: '_blank', rel: 'noopener', textContent: '@' + rows[0].handle }));
+  const sum = k => rows.reduce((s, a) => s + (a.stats[k] || 0), 0), d = day(rows, 'views'), f = day(rows, 'followers'), dl = el('dl');
+  const add = (k, v) => dl.append(el('dt', { textContent: k }), el('dd', { textContent: v }));
+  add(platform === 'youtube' ? 'Subscribers' : 'Followers', full(sum('followers')) + (f ? ` (${plus(f)})` : ''));
+  add('Likes', full(sum('likes'))); add('Comments', full(sum('comments')));
+  if (rows.some(a => a.stats.shares != null)) add('Shares', full(sum('shares')));
+  if (rows.some(a => a.stats.saves != null)) add('Saves', full(sum('saves')));
+  add('Likes per 100 views', sum('views') ? (sum('likes') / sum('views') * 100).toFixed(1) : '–');
+  add('Videos', full(sum('uploads')));
+  const box = el('div', { className: 'tile' }, head, el('div', { className: 'big', textContent: full(sum('views')) }), el('div', { className: 'd ' + tone(d), textContent: plus(d) + ' in 24 h' }), dl);
+  for (const a of rows) if (a.error) box.append(el('p', { className: 'warn', textContent: (rows.length > 1 ? '@' + a.handle + ': ' : '') + a.error }));
+  return box;
+}
+function table(list) {
+  const cols = [['t', 'Posted'], ['views', 'Views'], ['day', '24 h'], ['likes', 'Likes'], ['comments', 'Comments'], ['shares', 'Shares'], ['watch', 'Avg. watch']];
+  const rows = list.flatMap(a => a.videos.map(v => ({ ...v, brand: a.brand }))), box = $('videos');
+  const show = cols.filter(([k]) => rows.some(r => r[k] != null));
+  rows.sort((a, b) => ((b[S.sort] ?? -1) - (a[S.sort] ?? -1)) * (S.desc ? 1 : -1));
+  const head = el('tr', {}, el('th', { textContent: 'Video' }), ...show.map(([k, name]) => el('th', { 'aria-sort': S.sort === k ? S.desc ? 'descending' : 'ascending' : null }, el('button', { textContent: name + (S.sort === k ? S.desc ? ' ↓' : ' ↑' : ''), on: { click: () => { S.desc = S.sort === k ? !S.desc : true; S.sort = k; draw(); } } }))));
+  const body = rows.slice(0, S.shown).map(r => el('tr', {}, el('td', {}, el('div', { className: 'vid' },
+    r.thumb ? el('img', { src: r.thumb, alt: '', loading: 'lazy', referrerPolicy: 'no-referrer', on: { error: e => e.target.replaceWith(el('span', { className: 'ph' })) } }) : el('span', { className: 'ph' }),
+    el('div', {}, el('a', { href: /^https:/.test(r.url || '') ? r.url : null, target: '_blank', rel: 'noopener', textContent: (r.title || 'Untitled').split('\n')[0] }), el('small', {}, el('i', { className: 'dot', style: `background:var(--${r.platform})` }), NAMES[r.platform] + (S.brand === 'all' ? ' · ' + r.brand : '')))))
+    , ...show.map(([k]) => el('td', { className: k === 'day' && r.day ? tone(r.day) : null, textContent: k === 't' ? when(r.t) : k === 'day' ? r.day == null ? '–' : plus(r.day) : k === 'watch' ? r.watch == null ? '–' : r.watch.toFixed(1) + ' s' : full(r[k]) }))));
+  box.replaceChildren(rows.length ? el('table', {}, el('thead', {}, head), el('tbody', {}, ...body)) : el('p', { className: 'note', textContent: 'No videos recorded here yet.' }));
+  $('more').hidden = rows.length <= S.shown;
+}
+function draw() {
+  const list = pick(S.brand, S.platform), span = RANGES.find(r => r[0] === S.range)[1], col = COL[S.metric];
+  const points = series(list, col, span, 160), now = points.length ? points[points.length - 1][1] : null, was = points.length ? points[0][1] : 0, diff = (now || 0) - was;
+  $('title').textContent = S.brand === 'all' ? 'All brands' : S.brand;
+  const mins = Math.round((Date.now() - S.updated) / 60000);
+  $('sub').textContent = `${S.accounts.filter(a => a.samples.length).length} accounts recorded · updated ${mins < 1 ? 'just now' : mins < 90 ? mins + ' min ago' : Math.round(mins / 60) + ' h ago'}`;
+  const have = p => p === 'all' || pick(S.brand, p).length;
+  $('chips').replaceChildren(...['all', ...PLATFORMS].map(p => el('button', { className: 'chip', 'aria-pressed': String(S.platform === p), style: have(p) ? '' : 'opacity:.55', on: { click: () => { S.platform = p; S.shown = 25; draw(); } } }, p === 'all' ? null : el('i', { className: 'dot', style: `background:var(--${p})` }), p === 'all' ? 'All platforms' : NAMES[p])));
+  $('total').textContent = full(now);
+  $('change').className = 'change ' + tone(diff);
+  $('change').replaceChildren(now == null ? '' : `${diff < 0 ? '▼' : '▲'} ${plus(diff)}${was ? ` (${(diff / was * 100).toFixed(1)}%)` : ''}`, el('span', { textContent: now == null ? '' : { '1D': 'past day', '1W': 'past week', '1M': 'past month', ALL: 'since ' + when(points[0]?.[0]) }[S.range] }));
+  const late = list.filter(a => a.platform !== 'youtube' && a.samples.length && points.length && a.samples[0][0] > points[0][0]);
+  $('note').textContent = `total ${S.metric === 'followers' ? 'followers and subscribers' : S.metric}` + (late.length ? ' · growth on ' + [...new Set(late.map(a => NAMES[a.platform]))].join(' and ') + ' counts from ' + when(Math.min(...late.map(a => a.samples[0][0]))) : '');
+  chart(list, points, span);
+  $('ranges').replaceChildren(...RANGES.map(([k]) => el('button', { className: 'tab', 'aria-pressed': String(S.range === k), textContent: k, on: { click: () => { S.range = k; draw(); } } })));
+  $('metric').value = S.metric;
+  $('data').replaceChildren(el('table', {}, el('thead', {}, el('tr', {}, el('th', { textContent: 'Time' }), el('th', { textContent: 'Total' }))), el('tbody', {}, ...points.filter((p, i) => i % 10 === 0 || i === points.length - 1).reverse().map(p => el('tr', {}, el('td', { textContent: new Date(p[0]).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }) }), el('td', { textContent: full(p[1]) }))))));
+  $('tiles').replaceChildren(...PLATFORMS.filter(p => S.platform === 'all' || S.platform === p).map(p => tile(p, list)));
+  table(list);
+  const rows = [{ name: 'All brands', id: 'all' }, ...S.brands.map(b => ({ name: b.name, id: b.name }))];
+  $('brands').replaceChildren(...rows.map(b => {
+    const mine = pick(b.id, 'all'), d = day(mine, 'views');
+    return el('button', { className: 'brand', 'aria-pressed': String(S.brand === b.id), on: { click: () => { S.brand = b.id; S.shown = 25; draw(); scrollTo({ top: 0, behavior: 'smooth' }); } } },
+      el('span', {}, el('b', { textContent: b.name }), el('span', { className: 'p' }, ...PLATFORMS.map(p => el('i', { title: NAMES[p], style: mine.some(a => a.platform === p) ? `background:var(--${p})` : '' })))),
+      spark(series(mine, 1, 7 * DAY, 30)), el('span', { className: 'n' }, short(mine.reduce((s, a) => s + (a.stats.views || 0), 0)), el('small', { className: tone(d), textContent: plus(d) })));
+  }));
+  try { localStorage.setItem('hub-view', JSON.stringify({ brand: S.brand, platform: S.platform, range: S.range, metric: S.metric })); } catch (e) {}
+}
+async function run() {
+  try { await load(); draw(); } catch (e) { $('sub').textContent = S.accounts.length ? $('sub').textContent : "Couldn't load the recorded stats. Check your connection, then reload."; }
+}
+$('metric').onchange = e => { S.metric = e.target.value; draw(); };
+$('more').onclick = () => { S.shown += 50; draw(); };
+let wait; addEventListener('resize', () => { clearTimeout(wait); wait = setTimeout(() => S.accounts.length && draw(), 120); });
+run(); setInterval(() => { if (!document.hidden) run(); }, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) run(); });
+</script>
+</body>
+</html>
