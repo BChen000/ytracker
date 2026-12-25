@@ -1,0 +1,8 @@
+{
+  "hourly_days": 3,
+  "six_hour_days": 14,
+  "daily_days": 60,
+  "account_hours": 6,
+  "meta_posts_per_run": 40,
+  "youtube_details_per_run": 60
+}

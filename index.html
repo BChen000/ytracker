@@ -413,6 +413,7 @@ tr.bump td { animation: flash 1.6s ease-out; }
         <p id="subtitle" class="sub">Sum of every public upload's view count, refreshed live</p>
       </div>
     </div>
+    <a id="more" class="btn" href="hub.html" style="text-decoration:none;margin-left:auto" hidden>Money Hub</a>
     <button id="gear" class="btn" type="button" aria-expanded="false" aria-controls="settings" hidden>Settings</button>
   </header>
 
@@ -5137,6 +5138,7 @@ function init() {
 }
 
 init();
+document.getElementById('more').hidden = !location.hostname.endsWith('github.io');
 </script>
 </body>
 </html>
