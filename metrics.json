@@ -109,6 +109,15 @@
    "how": "api",
    "doc": "https://business-api.tiktok.com/portal/docs/get-post-data-of-a-tiktok-account/v1.3"
   },
+  "tt_count": {
+   "p": "tiktok",
+   "name": "TikTok Social MCP Server, counts",
+   "perm": "TikTok sign-in: video.list, video.insights. No developer app",
+   "hist": "Lifetime totals, updated for 365 days after posting",
+   "delay": "Live. The docs say 24 to 48 hours, but on Dec 25 the counts moved from one minute to the next",
+   "how": "api",
+   "doc": "https://business-api.tiktok.com/portal/docs/get-post-data-of-a-tiktok-account/v1.3"
+  },
   "tt_account": {
    "p": "tiktok",
    "name": "TikTok Social MCP Server, account",
@@ -206,7 +215,7 @@
      "s": "api",
      "n": "Video views",
      "f": "video_views",
-     "src": "tt_post",
+     "src": "tt_count",
      "u": "count",
      "d": "Plays longer than 0 seconds, first play of each showing. Includes paid views."
     },
@@ -811,7 +820,7 @@
      "s": "api",
      "n": "Likes",
      "f": "likes",
-     "src": "tt_post",
+     "src": "tt_count",
      "u": "count",
      "d": "Likes on the post."
     },
@@ -866,7 +875,7 @@
      "s": "api",
      "n": "Comments",
      "f": "comments",
-     "src": "tt_post",
+     "src": "tt_count",
      "u": "count",
      "d": "Comments on the post."
     },
@@ -921,7 +930,7 @@
      "s": "api",
      "n": "Shares",
      "f": "shares",
-     "src": "tt_post",
+     "src": "tt_count",
      "u": "count",
      "d": "Shares inside and outside TikTok."
     },
@@ -976,7 +985,7 @@
      "s": "api",
      "n": "Favorites",
      "f": "favorites",
-     "src": "tt_post",
+     "src": "tt_count",
      "u": "count",
      "d": "Times the post was added to favorites."
     },
