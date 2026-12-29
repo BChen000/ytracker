@@ -1,6 +1,6 @@
 {
  "v": 1,
- "checked": "2026-12-25",
+ "checked": "2026-12-29",
  "platforms": [
   "youtube",
   "instagram",
@@ -139,8 +139,8 @@
   "x_api": {
    "p": "x",
    "name": "X API v2, pay per use",
-   "perm": "Prepaid X API credits",
-   "hist": "Post totals; private numbers for 30 days",
+   "perm": "Your own X developer app, signed in with tweet.read and users.read, plus prepaid credits",
+   "hist": "Totals for every post. Watch time, playback and profile clicks for 30 days after posting",
    "delay": "Minutes",
    "how": "paid",
    "doc": "https://docs.x.com/x-api/getting-started/pricing"
@@ -157,7 +157,7 @@
   "sc_api": {
    "p": "snapchat",
    "name": "Snapchat Public Profile API",
-   "perm": "Snap has to approve the app by hand through a Snap contact",
+   "perm": "Snap has to approve the app by hand, through a Snap contact. There is no form to apply",
    "hist": "90 days for dated stats, or lifetime totals",
    "delay": "Not stated by Snap",
    "how": "approve",
@@ -178,8 +178,8 @@
   "instagram": "Free",
   "facebook": "Free",
   "tiktok": "Free",
-  "x": "Paid. $0.001 per read of your own post. Seven posts a day at seven checkpoints comes to about $1.50 a month. Off.",
-  "snapchat": "Free, but Snap has to approve the app"
+  "x": "Paid. About $1 a month at one post a day, $2 at three. It stops at $3. Off until you add credits",
+  "snapchat": "Free, but Snap only opens it to apps it has approved. Read by hand until then"
  },
  "rows": [
   {
@@ -225,7 +225,7 @@
      "f": "public_metrics.impression_count",
      "src": "x_api",
      "u": "count",
-     "d": "Times the post was seen."
+     "d": "Times the post was seen. This is the number X shows as Views."
     },
     "snapchat": {
      "s": "approve",
@@ -605,12 +605,12 @@
      "d": "Average time viewers spent on the video."
     },
     "x": {
-     "s": "none",
-     "n": "Not offered",
-     "f": "",
-     "src": "",
-     "u": "",
-     "d": "Work it out from watch time and starts."
+     "s": "paid",
+     "n": "Average watch time",
+     "f": "watch_time_ms / playback_0_count",
+     "src": "x_api",
+     "u": "seconds",
+     "d": "Watch time divided by playback starts."
     },
     "snapchat": {
      "s": "approve",
@@ -716,11 +716,11 @@
     },
     "x": {
      "s": "paid",
-     "n": "Playback 25, 50, 75, 100%",
+     "n": "Playback 100%",
      "f": "playback_100_count",
      "src": "x_api",
      "u": "count",
-     "d": "Starts that reached each quarter."
+     "d": "Starts that reached the end. The quarter marks are kept too."
     },
     "snapchat": {
      "s": "none",
@@ -770,12 +770,12 @@
      "d": "Share of viewers still watching at each second."
     },
     "x": {
-     "s": "none",
-     "n": "Not offered",
-     "f": "",
-     "src": "",
-     "u": "",
-     "d": "X reports quarter marks instead."
+     "s": "paid",
+     "n": "Quarter marks",
+     "f": "playback_0_count to playback_100_count",
+     "src": "x_api",
+     "u": "curve",
+     "d": "Share still watching at the start, 25%, 50%, 75% and the end."
     },
     "snapchat": {
      "s": "none",

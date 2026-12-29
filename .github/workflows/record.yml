@@ -56,8 +56,11 @@ jobs:
             echo "::error::Couldn't read the data branch, so nothing was changed."
             exit 1
           fi
+          if git ls-remote --exit-code --heads origin feed > /dev/null; then
+            { git fetch --quiet --depth 1 origin feed && git archive FETCH_HEAD | tar -x -C seed-social; } || echo "::warning::Couldn't get the daily readings this run."
+          fi
           python3 record.py store
-          python3 social.py store || echo "::warning::Instagram, Facebook, TikTok and watch time weren't recorded this run."
+          python3 social.py store || echo "::warning::Instagram, Facebook, TikTok, X and watch time weren't recorded this run."
           python3 compare.py store || echo "::warning::The same-age comparison wasn't updated this run."
           [ "$before" = "$(cat vault/tokens 2> /dev/null | sha256sum)" ] || echo "vault=changed" >> "$GITHUB_OUTPUT"
           cp -R store/. site/
@@ -71,6 +74,24 @@ jobs:
         with:
           path: vault
           key: vault-${{ github.run_id }}
+
+      - id: kept
+        name: Check they were kept
+        if: steps.record.outputs.vault == 'changed'
+        continue-on-error: true
+        uses: actions/cache/restore@v5
+        with:
+          path: vault
+          key: vault-${{ github.run_id }}
+          lookup-only: true
+
+      - name: Keep them again
+        if: steps.record.outputs.vault == 'changed' && steps.kept.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: vault
+          key: vault-${{ github.run_id }}-2
 
       - name: File older raw answers
         continue-on-error: true

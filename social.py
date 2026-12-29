@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
+import base64
 import gzip
 import hashlib
 import hmac
+import html
 import json
 import os
 import re
@@ -26,6 +28,7 @@ MCP = env('TT_MCP_URL', 'https://business-api.tiktok.com/open_mcp/tt-ads-mcp-org
 YTA = env('YT_ANALYTICS_BASE', 'https://youtubeanalytics.googleapis.com/v2/') + 'reports?'
 GOOGLE = env('YT_TOKEN_URL', 'https://oauth2.googleapis.com/token')
 YT = env('YT_API_BASE', 'https://www.googleapis.com/youtube/v3/')
+XAPI = env('X_API_BASE', 'https://api.x.com/2/')
 HOUR = 3_600_000
 DAY = 24 * HOUR
 MARKS = [HOUR * h for h in (1, 6, 24, 72, 168, 336, 720)]
@@ -33,7 +36,7 @@ KEEP_FULL = 7 * DAY
 TRIES = 4
 META_PAGES = 40
 TT_PAGES = 40
-PACE = {'hourly_days': 3, 'six_hour_days': 14, 'daily_days': 60, 'account_hours': 6, 'meta_posts_per_run': 40, 'youtube_details_per_run': 60}
+PACE = {'hourly_days': 3, 'six_hour_days': 14, 'daily_days': 60, 'account_hours': 6, 'meta_posts_per_run': 40, 'youtube_details_per_run': 60, 'x_dollars_per_month': 3}
 try:
     with open(env('COLLECT_FILE', 'collect.json'), encoding='utf-8') as f:
         PACE.update({k: v for k, v in json.load(f).items() if k in PACE and isinstance(v, (int, float)) and v > 0})
@@ -64,6 +67,13 @@ YT_NAMES = {'engagedViews': 'engaged_views', 'estimatedMinutesWatched': 'total_w
             'subscribersLost': 'unfollows', 'videosAddedToPlaylists': 'playlist_adds'}
 YT_PAID = {'estimatedRevenue': 'earnings', 'cpm': 'cpm', 'monetizedPlaybacks': 'monetized'}
 YT_PAY = list(YT_PAID)
+X_POST, X_MEDIA, X_PROFILE = .001, .005, .01
+X_MARKS = (7, 14, 30)
+X_LOOK = {'exclude': 'replies,retweets', 'max_results': 100}
+X_TEXT = 'attachments,created_at,public_metrics,text'
+X_CLIP = {'expansions': 'attachments.media_keys', 'media.fields': 'duration_ms,preview_image_url,public_metrics,type'}
+X_OWN = ',non_public_metrics,organic_metrics'
+X_WHO = 'name,profile_image_url,public_metrics,username'
 YT_MONEY = ['estimatedRevenue', 'estimatedAdRevenue', 'grossRevenue', 'cpm', 'playbackBasedCpm', 'monetizedPlaybacks', 'adImpressions']
 
 
@@ -93,7 +103,7 @@ def once(url, data, headers):
             body = {}
         err = body.get('error') if isinstance(body, dict) else None
         info = err if isinstance(err, dict) else {}
-        message = info.get('message') or (isinstance(body, dict) and (body.get('error_description') or body.get('message'))) or (err if isinstance(err, str) else '') or re.sub(r'<[^>]+>', ' ', raw)[:120] or 'no answer'
+        message = info.get('message') or (isinstance(body, dict) and (body.get('error_description') or body.get('message') or body.get('detail') or body.get('title'))) or (err if isinstance(err, str) else '') or re.sub(r'<[^>]+>', ' ', raw)[:120] or 'no answer'
         kind = info.get('code')
         limit = e.code == 429 or kind in (4, 17, 32, 613, 'rate_limit_exceeded') or 'quota' in str(message).lower()
         auth = e.code == 401 or kind in (190, 'access_token_invalid', 'scope_not_authorized') or err in ('invalid_grant', 'invalid_client')
@@ -365,8 +375,9 @@ def ig_split(base, auth, parts, name, metric, cut, span):
 
 
 def pull_facebook(tok, old, P):
-    page = call(GRAPH + str(tok['id']) + '?' + q(fields='name,username,followers_count,access_token,picture{url}', access_token=tok['token']))
-    same(tok, page.get('username') or page.get('name'))
+    page = call(GRAPH + str(tok['id']) + '?' + q(fields='id,name,username,followers_count,access_token,picture{url}', access_token=tok['token']))
+    if str(page.get('id') or tok['id']) != str(tok['id']):
+        raise ApiError('This connection belongs to a different Facebook Page, so nothing was recorded.', auth=True)
     auth = {'access_token': page.get('access_token') or tok['token']}
     known = {v['id']: v for v in old.get('videos') or []}
     url, seen = GRAPH + str(tok['id']) + '/video_reels?' + q(fields='id,description,created_time,length,permalink_url,likes.limit(0).summary(true),comments.limit(0).summary(true)', limit=50, **auth), []
@@ -414,7 +425,7 @@ def pull_facebook(tok, old, P):
         scale = 100 if points and max(x for _, x in points) <= 1.5 else 1
         keep(rec, v['t'], fine, reasons(FB_REEL, got, skip, v['t'], 2 * DAY, FB_NAMES), {'retention': [[k, round(x * scale, 2)] for k, x in points]})
     videos = rest(seen, old, not url)
-    return who(page.get('username') or page.get('name'), page.get('name'), ((page.get('picture') or {}).get('data') or {}).get('url'), page.get('followers_count'), sum(not v.get('gone') for v in videos), tok['id'], videos), problem
+    return who(tok['handle'], page.get('name'), ((page.get('picture') or {}).get('data') or {}).get('url'), page.get('followers_count'), sum(not v.get('gone') for v in videos), tok['id'], videos), problem
 
 
 def rpc(tok, method, params):
@@ -558,6 +569,123 @@ def tiktok_quick(tok, old):
     return who(me.get('username'), me.get('display_name'), me.get('avatar_url'), me.get('follower_count'), me.get('video_count'), me.get('open_id'), rest(seen, old, not cursor)) | {'late': 0}
 
 
+def x_get(tok, path, **fields):
+    if not tok.get('access') or NOW > (tok.get('expires') or 0) - HOUR // 4:
+        who = base64.b64encode(f"{tok['client_id']}:{tok['client_secret']}".encode()).decode()
+        try:
+            r = call(XAPI + 'oauth2/token', q(grant_type='refresh_token', refresh_token=tok['refresh']).encode(), {'Content-Type': 'application/x-www-form-urlencoded', 'Authorization': 'Basic ' + who})
+        except ApiError as e:
+            raise ApiError(str(e), e.code, auth=e.code in (400, 401), limit=e.limit) from None
+        if not r.get('access_token'):
+            raise ApiError('X gave no access token.', auth=True)
+        tok['access'], tok['expires'], tok['refresh'] = r['access_token'], NOW + int(r.get('expires_in') or 7200) * 1000, r.get('refresh_token') or tok['refresh']
+    try:
+        return call(XAPI + path + '?' + q(**fields), None, {'Authorization': 'Bearer ' + tok['access']})
+    except ApiError as e:
+        if e.code == 402 or 'credit' in str(e).lower():
+            raise ApiError('X has no credits left. Add some at console.x.com to start again.', e.code) from None
+        raise
+
+
+def pull_x(tok, old, P):
+    known, month, today = {v['id']: v for v in old.get('videos') or []}, day()[:7], day()
+    spent = P.setdefault('spent', {})
+    if spent.get('month') != month:
+        spent.update(month=month, usd=0)
+    if spent.get('day') != today:
+        spent.update(day=today, paid=[])
+    seen, problem, whole = {}, None, NOW - (P.get('sweep') or 0) >= 30 * DAY
+    asks = [(None, None)] if whole else [(NOW - 3 * DAY, None)] if NOW - (P.get('recent') or 0) >= HOUR // 4 else []
+    for m in [] if whole else X_MARKS:
+        late = [v['t'] for v in known.values() if v['t'] + m * DAY <= NOW < v['t'] + (m + 3) * DAY and (v.get('checked') or 0) < v['t'] + m * DAY]
+        if late:
+            asks.append((min(late) - 1000, max(late) + 1000))
+
+    def pay(key, usd):
+        if key not in spent['paid']:
+            spent['paid'].append(key)
+            spent['usd'] = round(spent['usd'] + usd, 4)
+
+    def ask(path, **fields):
+        if spent['usd'] >= PACE['x_dollars_per_month']:
+            raise ApiError(f"Paused until next month. X has used its ${PACE['x_dollars_per_month']:g} limit.", limit=True)
+        return x_get(tok, path, **fields)
+
+    def posts(start, end, page=None, clips=False):
+        span = {k: x for k, x in (('start_time', start and stamp(start)), ('end_time', end and stamp(end)), ('pagination_token', page)) if x}
+        own = bool(start) and start > NOW - 29 * DAY and (P.get('own') or [0])[0] < NOW
+        fields = lambda extra: {**X_LOOK, 'tweet.fields': X_TEXT + extra, **({**X_CLIP, 'media.fields': X_CLIP['media.fields'] + extra} if clips else {}), **span}
+        try:
+            r = ask(f"users/{tok['id']}/tweets", **fields(X_OWN if own else ''))
+        except ApiError as e:
+            if not own or e.auth or e.limit or e.code not in (400, 403):
+                raise
+            P['own'] = [NOW + 7 * DAY, str(e)[:160]]
+            r = ask(f"users/{tok['id']}/tweets", **fields(''))
+        for m in r.get('data') or []:
+            pay(str(m['id']), X_POST)
+        for m in (r.get('includes') or {}).get('media') or []:
+            pay(m['media_key'], X_MEDIA)
+        return r
+
+    keys = lambda m: (m.get('attachments') or {}).get('media_keys') or []
+    plain, stamp = P.setdefault('plain', []), lambda t: datetime.fromtimestamp(t / 1000, timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+    try:
+        for start, end in asks:
+            page = None
+            for _ in range(TT_PAGES):
+                r = posts(start, end, page)
+                rows = [m for m in r.get('data') or [] if keys(m) and m['id'] not in plain]
+                look = [when(m['created_at']) for m in rows if (P['posts'].get(m['id']) or {}).get('looks', 0) < (2 if NOW - 29 * DAY < when(m['created_at']) < NOW - 3 * DAY else 1)]
+                media = {m['media_key']: m for m in (posts(min(look) - 1000, max(look) + 1000, clips=True).get('includes') or {}).get('media') or []} if look else {}
+                for m in rows:
+                    clip = next((media[k] for k in keys(m) if (media.get(k) or {}).get('type') == 'video'), None)
+                    if not clip and m['id'] not in known:
+                        plain.append(m['id'])
+                        continue
+                    v, n = dict(known.get(m['id']) or {'id': m['id']}), m.get('public_metrics') or {}
+                    again = num(n.get('retweet_count')) if n.get('retweet_count') is not None else num(n.get('repost_count'))
+                    fine = {'views': num(n.get('impression_count')), 'likes': num(n.get('like_count')), 'comments': num(n.get('reply_count')), 'saves': num(n.get('bookmark_count')), 'reposts': again, 'shares': None if again is None and n.get('quote_count') is None else (again or 0) + (num(n.get('quote_count')) or 0)}
+                    v.update({k: x for k, x in fine.items() if k != 'reposts' and x is not None})
+                    v.update(title=re.sub(r'\s*https://t\.co/\w+\s*$', '', html.unescape(m.get('text') or '')).strip()[:2200], url=f"https://x.com/{handle(tok['handle'])}/status/{m['id']}", t=when(m.get('created_at')), kind='VIDEO', checked=NOW)
+                    fine['profile_visits'], curve, rec = num((m.get('non_public_metrics') or {}).get('user_profile_clicks')), None, P['posts'].setdefault(m['id'], {})
+                    if clip:
+                        v.update(thumb=clip.get('preview_image_url'), dur=round((num(clip.get('duration_ms')) or 0) / 1000, 2) or None)
+                        rec['looks'] = rec.get('looks', 0) + 1
+                        mine, owned = clip.get('non_public_metrics') or {}, clip.get('organic_metrics') or {}
+                        plays = [num((mine if mine.get('playback_0_count') is not None else owned).get(f'playback_{q}_count')) for q in (0, 25, 50, 75, 100)]
+                        watch = num(owned.get('watch_time_ms'))
+                        fine.update(video_views=num((clip.get('public_metrics') or {}).get('view_count')), engaged_views=plays[0], total_watch_s=None if watch is None else round(watch / 1000, 2))
+                        curve = [[round(v['dur'] * q / 4, 2), round(p / plays[0] * 100, 2)] for q, p in enumerate(plays)] if v['dur'] and plays[0] and None not in plays else None
+                        if curve:
+                            fine['completion_pct'] = curve[-1][1]
+                        if watch is not None and plays[0]:
+                            fine['avg_watch_s'] = round(watch / 1000 / plays[0], 2)
+                    note('x', m['id'], rec, v['t'], {**m, 'video': clip})
+                    keep(rec, v['t'], {k: x for k, x in fine.items() if x is not None}, {}, {'retention': curve})
+                    seen[m['id']] = v
+                page = (r.get('meta') or {}).get('next_token')
+                if not page:
+                    break
+            if start is None and not page:
+                P['sweep'] = NOW
+            if end is None and not page:
+                P['recent'] = NOW
+        if (P.get('me') or {}).get('day') != today:
+            u = ask('users/me', **{'user.fields': X_WHO}).get('data') or {}
+            if str(u.get('id')) != str(tok['id']):
+                raise ApiError('This connection belongs to a different X account, so nothing was recorded.', auth=True)
+            pay('me', X_PROFILE)
+            P['me'] = {'day': today, **{k: u.get(k) for k in ('name', 'profile_image_url')}, 'followers': num((u.get('public_metrics') or {}).get('followers_count'))}
+    except ApiError as e:
+        if not known and not seen:
+            raise
+        problem = e
+    videos = rest(list(seen.values()), old, whole and bool(P.get('sweep') == NOW))
+    me = P.get('me') or {}
+    return {**who(tok['handle'], me.get('name') or old.get('name') or tok['handle'], me.get('profile_image_url') or old.get('avatar'), me.get('followers', (old.get('stats') or {}).get('followers')), sum(not v.get('gone') for v in videos), tok['id'], videos), 'late': 0}, problem
+
+
 def report(tok, metrics, start, end, **more):
     r = call(YTA + q(ids='channel==' + tok['id'], startDate=start, endDate=end, metrics=','.join(metrics), **more), None, {'Authorization': 'Bearer ' + tok['access']})
     heads = [h['name'] for h in r.get('columnHeaders') or []]
@@ -699,9 +827,9 @@ def merge(platform, got, old):
     live = [v for v in got['videos'] if not v.get('gone')]
     total = lambda k: sum(v.get(k) or 0 for v in live) if not live or any(v.get(k) is not None for v in live) else None
     stats = {'views': total('views'), 'followers': got['followers'], 'likes': total('likes'), 'comments': total('comments'), 'shares': total('shares'), 'saves': total('saves'), 'uploads': got['uploads'] or len(got['videos'])}
-    counted = all(v.get('checked') for v in got['videos']) or bool(old.get('samples'))
+    counted = all(v.get('checked') for v in got['videos']) or bool(old.get('whole', old.get('samples')))
     samples = thin((old.get('samples') or []) + ([] if not counted else [[NOW, stats['views'], stats['followers'], stats['likes'], stats['comments'], stats['shares']]]))
-    return {'v': 1, 'platform': platform, **{k: got[k] for k in ('id', 'handle', 'name', 'avatar', 'late') if k in got}, 'updated': NOW, 'stats': stats, 'samples': samples,
+    return {'v': 1, 'platform': platform, **{k: got[k] for k in ('id', 'handle', 'name', 'avatar', 'late') if k in got}, 'updated': NOW, 'whole': counted, 'stats': stats, 'samples': samples,
             'videos': sorted(got['videos'], key=lambda v: -(v.get('t') or 0)), 'vh': vh}
 
 
@@ -710,11 +838,11 @@ def seeds(store):
     for name in sorted(os.listdir('seed-social')) if os.path.isdir('seed-social') else []:
         d, path = load(os.path.join('seed-social', name)), os.path.join(store, 'social', name)
         have = load(path)
-        if not have or (have.get('once') or 0) and have['once'] < d['once']:
+        if not have or (have.get('once') or have.get('via')) and have['updated'] < d['updated']:
             write(path, d)
             have = d
-        if have.get('once'):
-            out[(d['platform'], d['handle'])] = {'platform': d['platform'], 'handle': d['handle'], 'file': 'social/' + name, 'name': d['name'], 'avatar': d['avatar'], 'updated': have['updated'], 'once': have['once'], 'stats': have['stats'], 'error': None}
+        if have.get('once') or have.get('via'):
+            out[(d['platform'], d['handle'])] = {'platform': d['platform'], 'handle': d['handle'], 'file': 'social/' + name, 'name': d['name'], 'avatar': d['avatar'], 'updated': have['updated'], 'once': have.get('once'), 'via': have.get('via'), 'stats': have['stats'], 'error': None}
     return out
 
 
@@ -782,9 +910,15 @@ def main():
         print(f'::warning::{e}. It was kept as {spare}, and a new file starts now.')
         os.replace(box_path, os.path.join(store, spare))
     accounts = {}
+
+    def keep_sign_ins(before):
+        if key and tokens != before:
+            write(vault_path, lock(key, json.dumps(tokens).encode()))
+        return json.loads(json.dumps(tokens))
+
     for tok in tokens:
         platform, name = tok.get('platform'), handle(tok.get('handle'))
-        if platform not in ('instagram', 'facebook', 'tiktok', 'youtube') or not name:
+        if platform not in ('instagram', 'facebook', 'tiktok', 'youtube', 'x') or not name:
             continue
         P = private['accounts'].setdefault(f'{platform}:{name}', {})
         P.setdefault('posts', {})
@@ -798,8 +932,8 @@ def main():
                 path = os.path.join(store, 'social', f"{platform}-{re.sub(r'[^a-z0-9._-]', '_', name)}.json")
                 entry['file'] = os.path.relpath(path, store).replace(os.sep, '/')
                 old = load(path)
-                old = {} if old.get('once') else old
-                got, problem = {'instagram': pull_instagram, 'facebook': pull_facebook, 'tiktok': pull_tiktok}[platform](tok, old, P)
+                old = {'samples': old.get('samples') or [], 'whole': False} if old.get('once') or old.get('via') else old
+                got, problem = {'instagram': pull_instagram, 'facebook': pull_facebook, 'tiktok': pull_tiktok, 'x': pull_x}[platform](tok, old, P)
                 data = merge(platform, got, old)
                 write(path, data)
                 entry.update(name=data['name'], avatar=data['avatar'], updated=NOW, stats=data['stats'], error=explain(problem) if problem else None, private=True)
@@ -807,6 +941,8 @@ def main():
         except (ApiError, KeyError, ValueError, TypeError, IndexError) as e:
             entry = {**previous.get((platform, name), {}), **entry, 'error': explain(e), 'failed': NOW}
             print(f"::warning::{platform} @{name}: {entry['error']}")
+        finally:
+            was = keep_sign_ins(was)
         accounts[(platform, name)] = entry
     for k, a in {**previous, **seeds(store)}.items():
         accounts.setdefault(k, a)
@@ -816,8 +952,6 @@ def main():
         except (ApiError, KeyError, ValueError, TypeError) as e:
             print(f'::warning::YouTube descriptions: {explain(e)}')
     if key:
-        if tokens != was:
-            write(vault_path, lock(key, json.dumps(tokens).encode()))
         fresh = json.dumps(private, separators=(',', ':')).encode()
         if private['accounts'] and fresh != body:
             write(box_path, lock(key, fresh))

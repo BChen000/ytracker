@@ -1,6 +1,6 @@
 # ytracker
 
-Records YouTube every 10 minutes, and Instagram, Facebook Reels and TikTok once they are connected. It runs free in GitHub Actions, with no AI and no paid service.
+Records YouTube every 10 minutes, and TikTok, Instagram, Facebook Reels and X once they are connected. It runs in GitHub Actions with no AI. Everything is free except X, which stays off until you add credits. Snapchat has no open way to read its numbers. It shows up in Money Hub once a brand has a `snapchat` name in `brands.json`.
 
 Pages: [YouTube live](https://bchen000.github.io/ytracker/) and [Money Hub](https://bchen000.github.io/ytracker/hub.html).
 
@@ -25,9 +25,9 @@ Money Hub goes from Social media to a brand to a video. Each level adds up every
 | File | What it holds |
 | --- | --- |
 | `brands.json` | Each brand and its account on every platform |
-| `collect.json` | How often posts are re-read as they age |
-| `links.json` | Matches you set by hand, as `["youtube:ID", "instagram:CODE", "tiktok:ID"]` under `links`, and what each version kept of the original under `notes` |
-| `seed-social/`, `covers/` | Instagram and TikTok numbers read by hand once, with their covers. Each is dropped when that account is connected |
+| `collect.json` | How often posts are re-read as they age, and the most X may spend in a month |
+| `links.json` | Matches you set by hand, as `["youtube:ID", "instagram:CODE", "tiktok:ID", "facebook:ID", "x:ID", "snapchat:ID"]` under `links`, and what each version kept of the original under `notes` |
+| `seed-social/`, `covers/` | Readings of accounts that aren't connected, with their covers. When an account is connected, its own numbers take over and these stay in its history |
 | `metrics.json` | Every metric with its definition, unit, field, permission, history, delay and method |
 
 Sign-ins live in the `HUB_TOKENS` repository secret, which Channel Hub writes for you. Refreshed sign-ins are kept encrypted in the Actions cache, never in a branch or a log.
@@ -56,4 +56,16 @@ To read an encrypted file: `python3 -c "import social,sys; sys.stdout.buffer.wri
 
 Write a `pull_name(tok, old, P)` in `social.py` that calls `same()` first, saves each post with `keep()` and returns `who(...)`. Add its name to the table in `main()`, to `PLATFORMS` in `compare.py`, and to `LIVE`, `GLOW` and `PLAYER` in `hub.html`. Then describe its metrics in `metrics.json`.
 
-X costs money per read and Snapchat needs Snap's approval, so neither is switched on.
+## Readings without a connection
+
+An account that isn't connected can still be recorded. Write the reading as JSON and add it with `reading.py`:
+
+`python3 reading.py instagram marblepop3d reading.json seed-social`
+
+The file looks like `{"time": "2026-12-29T16:00:00Z", "followers": 4, "posts": [{"url": "https://www.instagram.com/reel/CODE/", "views": 260, "likes": 5, "comments": 1, "shares": 2, "saves": 3}]}`. A new post also takes `title`, `posted` and `seconds`. Leave out what you don't have. The next run picks it up.
+
+Automatic readings go in the same files on the `feed` branch, with the name of the service at the end of the command. Each run reads that branch first, and those accounts count as live.
+
+## What X costs
+
+X bills $0.001 for each of your posts on each day it is read, $0.005 for the details of each video, and $0.01 a day for the profile. Posts are read every 20 minutes for 3 days, then at 7, 14 and 30 days, then once a month. Video details are read when a post first shows up and again at 7 days. That comes to about $1 a month at one post a day. The recorder keeps its own count and stops at `x_dollars_per_month`. Set the same limit in X's console too.
