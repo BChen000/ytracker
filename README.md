@@ -48,13 +48,13 @@ On the `data` branch:
 
 To read an encrypted file: `python3 -c "import social,sys; sys.stdout.buffer.write(social.unlock(sys.argv[1], open(sys.argv[2],'rb').read()))" PAGE_KEY private.bin`
 
-## The cubes
+## The squares
 
-`cubes.js` is built from `cubes.src.js`. After changing it: `npm install three@0.188.0 esbuild && npx esbuild cubes.src.js --bundle --minify --format=esm --outfile=cubes.js`. If a browser can't show 3D, the page works as plain links.
+`board()` in `hub.html` draws them as plain SVG. Each square lights up with the views on its last 8 videos, or with one video's views at each age. A colored cable means the account updates by itself, and a grey one means it doesn't yet.
 
 ## Adding a platform
 
-Write a `pull_name(tok, old, P)` in `social.py` that calls `same()` first, saves each post with `keep()` and returns `who(...)`. Add its name to the table in `main()`, to `PLATFORMS` in `compare.py`, and to `LIVE`, `GLOW` and `PLAYER` in `hub.html`. Then describe its metrics in `metrics.json`.
+Write a `pull_name(tok, old, P)` in `social.py` that calls `same()` first, saves each post with `keep()` and returns `who(...)`. Add its name to the table in `main()`, to `PLATFORMS` in `compare.py`, and to `MAIN`, `GLOW` and `PLAYER` in `hub.html`. Then describe its metrics in `metrics.json`.
 
 ## Readings without a connection
 
