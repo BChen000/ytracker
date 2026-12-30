@@ -1,8 +1,14 @@
 #!/usr/bin/env python3
+import base64
+import hashlib
+import hmac
 import json
 import os
 import re
+import secrets
+import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -15,7 +21,6 @@ from social import ApiError, call, clean, env, handle, load, q, when, write
 
 NOW = social.NOW
 API = env('GITHUB_API_URL', 'https://api.github.com').rstrip('/') + '/'
-FILES = env('GITHUB_UPLOADS_URL', 'https://uploads.github.com').rstrip('/') + '/'
 REPO = env('GITHUB_REPOSITORY', '')
 META_FILES = env('RUPLOAD_BASE', 'https://rupload.facebook.com/')
 YT_FILES = env('YT_UPLOAD_BASE', 'https://www.googleapis.com/upload/youtube/v3/')
@@ -27,6 +32,10 @@ RULES = {'on': True, 'auto': False, 'late_hours': 12, 'tries': 3, 'per_day': {'y
 WAIT = float(env('POST_WAIT', '15'))
 ZONE = ZoneInfo(env('TZ_NAME', 'America/New_York'))
 DONE = ('posted', 'failed', 'late', 'by hand')
+CURVE = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551
+PRIVATE = bytes.fromhex('3041020100301306072a8648ce3d020106082a8648ce3d030107042730250201010420')
+PUBLIC = bytes.fromhex('3059301306072a8648ce3d020106082a8648ce3d030107034200')
+MARK = b'clip1'
 
 
 class Refused(Exception):
@@ -67,6 +76,91 @@ def hub(path, method='GET', body=None):
 
 def form(url, **fields):
     return social.once(url, urllib.parse.urlencode(fields).encode(), {'Content-Type': 'application/x-www-form-urlencoded'})
+
+
+def tool(*args, data=None, cwd=None):
+    r = subprocess.run(args, input=data, capture_output=True, cwd=cwd)
+    if r.returncode:
+        raise ApiError(clean(r.stderr.decode('utf-8', 'replace') or args[0] + ' failed', 400), retry=args[0] == 'git')
+    return r.stdout
+
+
+def private_key(seed):
+    return PRIVATE + (int.from_bytes(seed, 'big') % (CURVE - 1) + 1).to_bytes(32, 'big')
+
+
+def public_key(private):
+    return tool('openssl', 'pkey', '-inform', 'DER', '-pubout', '-outform', 'DER', data=private)[-65:]
+
+
+def own_key():
+    text = env('HUB_TOKENS', '')
+    if not text:
+        raise Refused('the recorder has no key of its own yet')
+    return private_key(hmac.new(text.encode(), b'clips', hashlib.sha512).digest())
+
+
+def halves(private, theirs, first, second):
+    with tempfile.NamedTemporaryFile() as f:
+        f.write(PUBLIC + theirs)
+        f.flush()
+        common = tool('openssl', 'pkeyutl', '-derive', '-keyform', 'DER', '-inkey', '/dev/stdin', '-peerform', 'DER', '-peerkey', f.name, data=private)
+    base = hmac.new(common, MARK + first + second, hashlib.sha256).digest()
+    return [hmac.new(base, w, hashlib.sha256).digest() for w in (b'lock', b'check')]
+
+
+def turn(source, target, key, iv, skip=0):
+    with open(source, 'rb') as f, open(target, 'wb') as out:
+        f.seek(skip)
+        p = subprocess.Popen(['openssl', 'enc', '-aes-256-ctr', '-K', key.hex(), '-iv', iv.hex()], stdin=subprocess.PIPE, stdout=out)
+        for part in iter(lambda: f.read(1 << 20), b''):
+            p.stdin.write(part)
+        p.stdin.close()
+        if p.wait():
+            raise ApiError('openssl failed')
+
+
+def tag_of(path, key, iv, skip=0):
+    h = hmac.new(key, iv, hashlib.sha256)
+    with open(path, 'rb') as f:
+        f.seek(skip)
+        for part in iter(lambda: f.read(1 << 20), b''):
+            h.update(part)
+    return h.digest()
+
+
+def sha(path):
+    with open(path, 'rb') as f:
+        return hashlib.file_digest(f, 'sha256').hexdigest()
+
+
+def seal(path, folder, theirs):
+    mine = private_key(secrets.token_bytes(64))
+    first = public_key(mine)
+    enc, mac = halves(mine, theirs, first, theirs)
+    iv, whole = secrets.token_bytes(8) + bytes(8), sha(path)
+    name = f'{whole[:20]}.clip'
+    body = os.path.join(folder, name + '.part')
+    turn(path, body, enc, iv)
+    with open(os.path.join(folder, name), 'wb') as out, open(body, 'rb') as f:
+        out.write(MARK + first + tag_of(body, mac, iv) + iv)
+        for part in iter(lambda: f.read(1 << 20), b''):
+            out.write(part)
+    os.remove(body)
+    return {'at': name, 'sha': whole, 'size': os.path.getsize(path)}
+
+
+def unseal(path, target, want):
+    with open(path, 'rb') as f:
+        head = f.read(len(MARK) + 65 + 32 + 16)
+    first, tag, iv = head[5:70], head[70:102], head[102:118]
+    private = own_key()
+    enc, mac = halves(private, first, first, public_key(private))
+    if head[:5] != MARK or not hmac.compare_digest(tag, tag_of(path, mac, iv, len(head))):
+        raise Refused('this clip was locked for another key, so it has to be queued again')
+    turn(path, target, enc, iv, len(head))
+    if sha(target) != want['sha']:
+        raise Refused('this clip was damaged on the way')
 
 
 def clock(t):
@@ -128,6 +222,16 @@ def todo(items):
 
 
 def fetch(item, name):
+    sealed = (item['plan'].get('files') or {}).get(name)
+    if sealed:
+        path = os.path.join(env('RUNNER_TEMP', '/tmp'), sealed['sha'][:20] + '.mp4')
+        if not os.path.exists(path):
+            with open(path + '.clip', 'wb') as f:
+                f.write(send(f"{API}repos/{REPO}/contents/{sealed['at']}?ref=clips", None, {'Authorization': 'Bearer ' + env('GH_TOKEN', ''), 'Accept': 'application/vnd.github.raw+json', 'User-Agent': 'ytracker'})[2])
+            unseal(path + '.clip', path + '.open', sealed)
+            os.replace(path + '.open', path)
+            os.remove(path + '.clip')
+        return path
     asset = item['files'].get(name)
     if not asset:
         raise Refused(f'{name} is missing from this draft')
@@ -330,6 +434,34 @@ def links(path):
     write(path, {'links': out})
 
 
+def store_clips(files, theirs, waiting):
+    origin, work = tool('git', 'remote', 'get-url', 'origin').decode().strip(), tempfile.mkdtemp(prefix='clips_')
+    git = lambda *a: tool('git', *a, cwd=work)
+    git('init', '-q', '.')
+    git('remote', 'add', 'origin', origin)
+    new = {os.path.basename(f): seal(f, work, theirs) for f in files}
+    for turn_no in range(4):
+        old = git('ls-remote', 'origin', 'refs/heads/clips').decode().split('\t')[0].strip()
+        have = {}
+        if old:
+            git('fetch', '-q', '--depth', '1', 'origin', 'clips')
+            for line in git('ls-tree', 'FETCH_HEAD').decode().splitlines():
+                info, name = line.split('\t', 1)
+                have[name] = info.split()[2]
+        table = {n: have[n] for n in waiting & set(have)}
+        for x in new.values():
+            table.setdefault(x['at'], git('hash-object', '-w', x['at']).decode().strip())
+        tree = tool('git', 'mktree', data=''.join(f'100644 blob {h}\t{n}\n' for n, h in sorted(table.items())).encode(), cwd=work).decode().strip()
+        commit = git('-c', 'user.name=uploader', '-c', 'user.email=uploader@users.noreply.github.com', 'commit-tree', tree, '-m', 'Locked clips waiting to be posted').decode().strip()
+        try:
+            git('push', '-q', f'--force-with-lease=refs/heads/clips:{old}', 'origin', f'{commit}:refs/heads/clips')
+            return new
+        except ApiError as e:
+            if turn_no == 3 or not re.search('stale|rejected|lock', str(e)):
+                raise
+            time.sleep(2)
+
+
 def add(plan_path, files):
     plan = load(plan_path)
     names = {os.path.basename(f) for f in files}
@@ -341,13 +473,22 @@ def add(plan_path, files):
             sys.exit('The YouTube title needs 1 to 100 letters')
         if len(x.get('text') or '') > (5000 if p == 'youtube' else 2200):
             sys.exit(f'The {NAMES[p]} text is too long')
-    tag = 'post-' + time.strftime('%Y%m%d-%H%M%S', time.gmtime())
-    r = hub(f'repos/{REPO}/releases', 'POST', {'tag_name': tag, 'name': plan['title'][:80], 'body': words({**plan, 'go': False}), 'draft': True})
     for f in files:
-        with open(f, 'rb') as body:
-            send(f"{FILES}repos/{REPO}/releases/{r['id']}/assets?" + q(name=os.path.basename(f)), body, {'Authorization': 'Bearer ' + env('GH_TOKEN', ''), 'Content-Type': 'application/octet-stream', 'Content-Length': str(os.path.getsize(f)), 'User-Agent': 'ytracker'}, 'POST')
-    keep({'id': r['id'], 'plan': plan})
+        if os.path.getsize(f) > 95_000_000:
+            sys.exit(f'{os.path.basename(f)} is over 95 MB')
+    waiting = {x['at'] for i in queue() if any(p.get('state') not in DONE for p in i['plan']['posts'].values()) for x in (i['plan'].get('files') or {}).values()}
+    plan['files'] = store_clips(files, unb64(call(env('QUEUE_KEY_URL', f"https://{REPO.split('/')[0].lower()}.github.io/{REPO.split('/')[1]}/queue.json"))['key']), waiting)
+    tag = 'post-' + time.strftime('%Y%m%d-%H%M%S', time.gmtime())
+    hub(f'repos/{REPO}/releases', 'POST', {'tag_name': tag, 'name': plan['title'][:80], 'body': words(plan), 'draft': True})
     print(f"queued as {tag}: " + ', '.join(f"{NAMES[p]} {clock(when(x['at']))}" for p, x in plan['posts'].items()))
+
+
+def b64(raw):
+    return base64.urlsafe_b64encode(raw).decode().rstrip('=')
+
+
+def unb64(text):
+    return base64.urlsafe_b64decode(text + '=' * (-len(text) % 4))
 
 
 def main():
@@ -358,13 +499,15 @@ def main():
         sys.exit(1 if run() else 0)
     elif what == 'links' and len(sys.argv) == 3:
         links(sys.argv[2])
+    elif what == 'key' and len(sys.argv) == 3:
+        write(sys.argv[2], {'v': 1, 'key': b64(public_key(own_key()))})
     elif what == 'add' and len(sys.argv) > 3:
         add(sys.argv[2], sys.argv[3:])
     elif what == 'list':
         for i in queue():
             print(words(i['plan']).split('\n\n```')[0] + '\n')
     else:
-        sys.exit('usage: post.py due | run | list | links FILE | add PLAN.json FILES...')
+        sys.exit('usage: post.py due | run | list | links FILE | key FILE | add PLAN.json FILES...')
 
 
 if __name__ == '__main__':

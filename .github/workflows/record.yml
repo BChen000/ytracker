@@ -63,12 +63,13 @@ jobs:
           fi
           python3 record.py store
           python3 social.py store || echo "::warning::Instagram, Facebook, TikTok, X and watch time weren't recorded this run."
+          python3 post.py key store/queue.json || echo "::warning::The lock for new clips wasn't written this run."
           python3 post.py links store/posted.json || echo "::warning::Couldn't read what the uploader posted this run."
           python3 compare.py store || echo "::warning::The same-age comparison wasn't updated this run."
           [ "$before" = "$(cat vault/tokens 2> /dev/null | sha256sum)" ] || echo "vault=changed" >> "$GITHUB_OUTPUT"
           cp -R store/. site/
           rm -rf site/raw
-          cp -R index.html hub.html connect.html metrics.json archivo.woff2 licenses.txt covers site/
+          cp -R index.html hub.html connect.html privacy.html metrics.json archivo.woff2 licenses.txt covers site/
 
       - name: Start the uploader if something is due
         continue-on-error: true
