@@ -38,6 +38,7 @@ ol.steps > li + li::before { top: 18px; }
 .btn:hover { opacity: .84; }
 .btn[disabled] { opacity: .45; cursor: default; }
 .link { font-weight: 560; text-underline-offset: 4px; }
+.hint { font-size: 13px; margin: 12px 0 0; }
 #say { color: var(--ink); font-size: 17px; font-weight: 600; margin: 0 0 30px; }
 #saved { margin-top: -12px; }
 #say.bad { color: var(--bad); }
@@ -72,12 +73,13 @@ ol.steps > li + li::before { top: 18px; }
         </li>
         <li>
           <h2>Sign in and press Allow</h2>
-          <p>Use the Facebook account that runs <span class="portfolio"></span>, pick <span class="portfolio"></span>, and tick <span class="who"></span>.</p>
+          <p>Choose Continue with Facebook and use the account that runs <span class="portfolio"></span>. Then pick <span class="portfolio"></span> and tick <span class="who"></span>.</p>
           <div id="keybox" hidden>
             <p>Facebook wants your app's key for this, one time. <a class="link" id="basic" target="_blank" rel="noopener">Open the key page</a>, press Show next to App secret, and copy it. Paste it here, then connect again.</p>
             <input id="secret" type="text" placeholder="App secret" aria-label="App secret" autocomplete="off" spellcheck="false">
           </div>
           <button class="btn" id="go" type="button">Connect Instagram</button>
+          <p class="hint">Feature Unavailable usually means the account you signed in with isn't on the app. Come back, press the button again and use the right one.</p>
         </li>
         <li>
           <h2>Press Create on GitHub</h2>
@@ -135,7 +137,7 @@ async function begin() {
   $('go').disabled = true;
   try { sessionStorage.setItem('connect', JSON.stringify({ verifier, state, secret, at: Date.now() })); } catch { $('go').disabled = false; return say('This browser is blocking storage for this page. Turn off private browsing and try again.'); }
   const challenge = b64(await crypto.subtle.digest('SHA-256', text.encode(verifier)));
-  location.href = `https://www.facebook.com/${API}/dialog/oauth?` + new URLSearchParams({ client_id: setup.app, config_id: setup.config, redirect_uri: home, response_type: 'code', override_default_response_type: 'true', state, code_challenge: challenge, code_challenge_method: 'S256' });
+  location.href = `https://www.facebook.com/${API}/dialog/oauth?` + new URLSearchParams({ client_id: setup.app, config_id: setup.config, redirect_uri: home, response_type: 'code', override_default_response_type: 'true', state, prompt: 'login', code_challenge: challenge, code_challenge_method: 'S256' });
 }
 
 async function finish(back) {
