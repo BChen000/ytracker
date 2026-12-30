@@ -830,25 +830,33 @@ def handed(secret, tokens, wanted):
     return tokens
 
 
-def shared(token):
+def shared(token, known):
     out, problem = [], None
     for path, fields, take in (('me/assigned_instagram_accounts', 'id,username', lambda x: x), ('me/accounts', 'instagram_business_account{id,username}', lambda x: x.get('instagram_business_account'))):
         try:
             out += [take(x) for x in call(GRAPH + path + '?' + q(fields=fields, limit=100, access_token=token)).get('data') or []]
         except ApiError as e:
             problem = e
-    if not out and problem:
+    found = {handle(x.get('username')): x['id'] for x in out if x}
+    for name, ident in known.items():
+        if name not in found:
+            try:
+                look({'handle': name, 'id': ident, 'token': token})
+                found[name] = ident
+            except ApiError as e:
+                problem = problem or e
+    if not found and problem:
         raise problem
-    return {handle(x.get('username')): x['id'] for x in out if x}
+    return found
 
 
-def pasted(tokens, wanted):
+def pasted(tokens, wanted, known):
     token = env('META_TOKEN', '')
     mark = hashlib.sha256(token.encode()).hexdigest()[:12]
     tokens = [t for t in tokens if t.get('by') != 'key' or token and t['made'] == mark]
     left = wanted - {handle(t['handle']) for t in tokens if t['platform'] == 'instagram'}
     if token and left:
-        found = shared(token)
+        found = shared(token, {h: known[h] for h in left if known.get(h)})
         tokens += [{'platform': 'instagram', 'handle': h, 'id': str(found[h]), 'token': token, 'by': 'key', 'made': mark} for h in sorted(left) if h in found]
         for h in sorted(left - set(found)):
             print(f"::warning::META_TOKEN doesn't reach @{h}. It reaches {', '.join('@' + x for x in sorted(found)) or 'no Instagram account'}.")
@@ -963,8 +971,9 @@ def main():
                 tokens.append(t)
     if key:
         wanted = {handle(b.get('instagram')) for b in brands} - {''} - {handle(t['handle']) for t in tokens if t['platform'] == 'instagram' and not t.get('by')}
+        known = {handle(b.get('instagram')): b['instagram_id'] for b in brands if b.get('instagram_id')}
         tokens = [t for t in tokens if not t.get('by') or handle(t['handle']) in wanted]
-        for step in (lambda: handed(secret, tokens, wanted), lambda: pasted(tokens, wanted)):
+        for step in (lambda: handed(secret, tokens, wanted), lambda: pasted(tokens, wanted, known)):
             try:
                 tokens = step()
             except (ApiError, KeyError, ValueError, TypeError, OSError) as e:
@@ -1032,7 +1041,7 @@ def main():
             write(raw_path, lock(key, before + b''.join(json.dumps(x, ensure_ascii=False, separators=(',', ':')).encode() + b'\n' for x in RAW)))
     write(index_path, {'v': 1, 'updated': NOW, 'locked': bool(key), 'brands': brands, 'accounts': list(accounts.values())})
     if key and setup.get('meta'):
-        write(os.path.join(store, 'connect.json'), {'v': 1, 'repo': env('GITHUB_REPOSITORY', ''), **setup['meta'], 'key': connect.b64(connect.pair(secret)[1]), 'accounts': [{'platform': 'instagram', 'handle': handle(b['instagram']), 'brand': b['name']} for b in brands if b.get('instagram')]})
+        write(os.path.join(store, 'connect.json'), {'v': 1, 'repo': env('GITHUB_REPOSITORY', ''), **setup['meta'], 'key': connect.b64(connect.pair(secret)[1]), 'accounts': [{'platform': 'instagram', 'handle': handle(b['instagram']), 'id': b.get('instagram_id'), 'brand': b['name']} for b in brands if b.get('instagram')]})
 
 
 if __name__ == '__main__':

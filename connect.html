@@ -42,9 +42,7 @@ ol.steps > li + li::before { top: 18px; }
 #saved { margin-top: -12px; }
 #say.bad { color: var(--bad); }
 #say small { display: block; font-size: 13px; font-weight: 400; color: var(--soft); overflow-wrap: anywhere; }
-#keybox { border-left: 3px solid var(--cable); padding-left: 16px; margin: 0 0 16px; }
-#keybox p { margin-bottom: 10px; }
-#keybox input { -webkit-text-security: disc; display: block; width: 100%; max-width: 340px; background: var(--lift); border: 1px solid var(--rule); border-radius: 4px; padding: 9px 12px; }
+#secret { -webkit-text-security: disc; display: block; width: 100%; max-width: 340px; background: var(--lift); border: 1px solid var(--rule); border-radius: 4px; padding: 9px 12px; }
 #art { width: 100%; height: auto; display: block; }
 .wire { fill: none; stroke: var(--wire); stroke-width: 6; stroke-linecap: round; transition: stroke .5s; }
 .end { fill: var(--wire); transition: fill .5s; }
@@ -71,12 +69,13 @@ ol.steps > li + li::before { top: 18px; }
           <a class="link" id="assets" target="_blank" rel="noopener">Open Meta's page</a>
         </li>
         <li>
+          <h2>Copy your app's key</h2>
+          <p>Facebook needs it one time. <a class="link" id="basic" target="_blank" rel="noopener">Open the key page</a>, press Show next to App secret, copy it, and paste it here. This page uses it once and doesn't keep it.</p>
+          <input id="secret" type="text" placeholder="App secret" aria-label="App secret" autocomplete="off" spellcheck="false">
+        </li>
+        <li>
           <h2>Sign in and press Allow</h2>
           <p>Use the Facebook account that runs <span class="portfolio"></span>, pick <span class="portfolio"></span>, and tick <span class="who"></span>.</p>
-          <div id="keybox" hidden>
-            <p>Facebook wants your app's key for this, one time. <a class="link" id="basic" target="_blank" rel="noopener">Open the key page</a>, press Show next to App secret, and copy it. Paste it here, then connect again.</p>
-            <input id="secret" type="text" placeholder="App secret" aria-label="App secret" autocomplete="off" spellcheck="false">
-          </div>
           <button class="btn" id="go" type="button">Connect Instagram</button>
         </li>
         <li>
@@ -129,35 +128,36 @@ async function lock(note) {
   return `hub1.${b64(open)}.${b64(join(await sign(await sign(key, text.encode('check')), body), body))}`;
 }
 
-async function begin() {
-  const secret = $('keybox').hidden ? '' : $('secret').value.trim(), verifier = b64(random(48)), state = 'hub.' + b64(random(18));
-  if (!$('keybox').hidden && !/^[0-9a-f]{32}$/i.test(secret)) return say('Paste the App secret first. It is 32 letters and numbers.');
+function begin() {
+  const secret = $('secret').value.trim(), state = 'hub.' + b64(random(18));
+  if (!/^[0-9a-f]{32}$/i.test(secret)) { say('Paste the App secret in step 2 first. It is 32 letters and numbers.'); return $('secret').focus(); }
   $('go').disabled = true;
-  try { sessionStorage.setItem('connect', JSON.stringify({ verifier, state, secret, at: Date.now() })); } catch { $('go').disabled = false; return say('This browser is blocking storage for this page. Turn off private browsing and try again.'); }
-  const challenge = b64(await crypto.subtle.digest('SHA-256', text.encode(verifier)));
-  location.href = `https://www.facebook.com/${API}/dialog/oauth?` + new URLSearchParams({ client_id: setup.app, config_id: setup.config, redirect_uri: home, response_type: 'code', override_default_response_type: 'true', state, code_challenge: challenge, code_challenge_method: 'S256' });
+  try { sessionStorage.setItem('connect', JSON.stringify({ state, secret, at: Date.now() })); } catch { $('go').disabled = false; return say('This browser is blocking storage for this page. Turn off private browsing and try again.'); }
+  location.href = 'https://www.facebook.com/dialog/oauth?' + new URLSearchParams({ client_id: setup.app, config_id: setup.config, redirect_uri: home, response_type: 'code', state });
 }
 
 async function finish(back) {
   let kept = null;
   try { kept = JSON.parse(sessionStorage.getItem('connect')); sessionStorage.removeItem('connect'); } catch {}
-  if (!kept || kept.state !== back.get('state') || Date.now() - kept.at > SOON) return say("That sign-in didn't start on this page, so it wasn't used. Press Connect Instagram.");
+  if (!kept || kept.state !== back.get('state') || Date.now() - kept.at > SOON) return say("That sign-in didn't start on this page, so it wasn't used. Start again at step 2.");
+  $('secret').value = kept.secret;
   if (!back.get('code')) return say('Facebook closed before you pressed Allow. Press Connect Instagram to try again.', back.get('error_description') || back.get('error_message'));
   say('Checking your sign-in', '', false);
   let got;
   try {
-    got = await ask('oauth/access_token', { client_id: setup.app, redirect_uri: home, code: back.get('code'), code_verifier: kept.verifier, ...(kept.secret ? { client_secret: kept.secret } : {}) });
-    if (got.expires_in && got.expires_in < LONG) throw Object.assign(new Error('Without it the sign-in would stop working within hours.'), { ours: true });
+    got = await ask('oauth/access_token', { client_id: setup.app, client_secret: kept.secret, redirect_uri: home, code: back.get('code') });
   } catch (e) {
-    if (e instanceof TypeError || /reach Facebook/.test(e.message)) return say("Couldn't reach Facebook. Check your connection, then press Connect Instagram.");
-    $('keybox').hidden = false;
-    say(kept.secret ? /secret/i.test(e.message) ? "That key isn't right. Copy it again in step 2." : "Facebook didn't accept that. Paste the key and try once more." : 'Almost there. Facebook wants one key, see step 2.', e.ours ? e.message : 'Facebook said: ' + e.message);
-    return $('keybox').scrollIntoView({ block: 'center' });
+    if (/reach Facebook/.test(e.message)) return say(e.message + ' Then press Connect Instagram.');
+    const wrong = /secret/i.test(e.message);
+    if (wrong) $('secret').value = '';
+    return say(wrong ? "That key isn't right. Copy it again in step 2." : "Facebook didn't accept that. Press Connect Instagram to try once more.", 'Facebook said: ' + e.message);
   }
-  let list;
-  try { list = (await ask('me/assigned_instagram_accounts', { fields: 'id,username', limit: 100, access_token: got.access_token })).data || []; } catch (e) { return say("Signed in, but Facebook wouldn't list the Instagram accounts.", 'Facebook said: ' + e.message); }
-  const mine = list.find(a => same(a.username, want.handle));
-  if (!mine) return say(list.length ? `That shared @${list.map(a => a.username).join(', @')}, not @${want.handle}. Press Connect Instagram and tick ${want.handle}.` : `Facebook didn't share @${want.handle}. Do step 1, then press Connect Instagram again and tick it.`);
+  if (got.expires_in && got.expires_in < LONG) return say('Facebook only gave a sign-in that stops working within hours, so it was not saved.', 'The configuration named in brands.json should give a system user token that never expires.');
+  let list = [], trouble = '';
+  try { list = (await ask('me/assigned_instagram_accounts', { fields: 'id,username', limit: 100, access_token: got.access_token })).data || []; } catch (e) { trouble = e.message; }
+  let mine = list.find(a => same(a.username, want.handle));
+  if (!mine && want.id) try { const one = await ask(want.id, { fields: 'id,username', access_token: got.access_token }); if (same(one.username, want.handle)) mine = one; } catch (e) { trouble ||= e.message; }
+  if (!mine) return say(list.length ? `That shared @${list.map(a => a.username).join(', @')}, not @${want.handle}. Press Connect Instagram and tick ${want.handle}.` : `Facebook didn't share @${want.handle}. Do step 1, then press Connect Instagram again and tick it.`, trouble && 'Facebook said: ' + trouble);
   const note = await lock({ v: 1, t: Date.now(), platform: 'instagram', handle: want.handle, id: mine.id, token: got.access_token });
   const url = `https://github.com/${setup.repo}/issues/new?` + new URLSearchParams({ title: 'Connect ' + want.handle, body: `Press Create below to finish. Your recorder answers here in about a minute.\n\n${note}` });
   draw(true);
