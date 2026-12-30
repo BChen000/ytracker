@@ -32,6 +32,19 @@ Money Hub goes from Social media to a brand to a video. Each level adds up every
 
 Sign-ins live in the `HUB_TOKENS` repository secret, which Channel Hub writes for you. Refreshed sign-ins are kept encrypted in the Actions cache, never in a branch or a log.
 
+## Connecting Instagram
+
+Open [Connect Instagram](https://bchen000.github.io/ytracker/connect.html) and follow its three steps. You sign in with Facebook, press Allow, then press Create on GitHub.
+
+1. `connect.html` sends you to the Meta app named under `meta` in `brands.json` and gets a read-only sign-in back.
+2. It checks that the sign-in is for the account in `brands.json`, then locks it for the recorder (P-256, AES-256, HMAC). Only a holder of the `HUB_TOKENS` secret can open it.
+3. GitHub opens with the locked text in a new issue. Once you press Create, `connect.yml` checks it, answers in the issue and closes it.
+4. The next `record.yml` run finds that issue, keeps the sign-in with the others and starts recording. If the kept copy is ever lost, it reads the issue again. So leave the issue there.
+
+Only issues from people with access to this repository count. To disconnect, delete the issue and remove the app under Business settings, Integrations, on Meta.
+
+If the page ever fails, put a token from the Meta app in a repository secret called `META_TOKEN`. The recorder finds the accounts it reaches by itself.
+
 ## Data
 
 On the `data` branch:

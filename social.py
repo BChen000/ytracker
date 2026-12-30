@@ -16,6 +16,8 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
+import connect
+
 
 def env(name, default):
     return (os.environ.get(name) or default).strip()
@@ -29,6 +31,7 @@ YTA = env('YT_ANALYTICS_BASE', 'https://youtubeanalytics.googleapis.com/v2/') + 
 GOOGLE = env('YT_TOKEN_URL', 'https://oauth2.googleapis.com/token')
 YT = env('YT_API_BASE', 'https://www.googleapis.com/youtube/v3/')
 XAPI = env('X_API_BASE', 'https://api.x.com/2/')
+GITHUB = env('GITHUB_API_URL', 'https://api.github.com') + '/'
 HOUR = 3_600_000
 DAY = 24 * HOUR
 MARKS = [HOUR * h for h in (1, 6, 24, 72, 168, 336, 720)]
@@ -204,7 +207,8 @@ def day(offset=0):
 
 
 def raw(platform, what, body):
-    RAW.append({'t': NOW, 'p': platform, 'q': what, 'r': body})
+    text = json.dumps(body, ensure_ascii=False, separators=(',', ':'))
+    RAW.append({'t': NOW, 'p': platform, 'q': what, 'r': json.loads(re.sub(r'(access_token|appsecret_proof)=[^&"\\]+', r'\1=...', text))})
 
 
 def pace(age):
@@ -799,6 +803,58 @@ def same(tok, name):
         raise ApiError(f"This connection belongs to @{handle(name) or 'nobody'}, not @{handle(tok.get('handle'))}, so nothing was recorded.", auth=True)
 
 
+def look(tok):
+    me = call(GRAPH + str(tok['id']) + '?' + q(fields='username,followers_count,media_count', access_token=tok['token']))
+    same(tok, me.get('username'))
+    return me
+
+
+def handed(secret, tokens, wanted):
+    repo, sign = env('GITHUB_REPOSITORY', ''), env('GH_TOKEN', '')
+    if not (secret and wanted and repo and sign):
+        return tokens
+    for x in sorted(call(f'{GITHUB}repos/{repo}/issues?' + q(state='all', per_page=50), None, {'Authorization': 'Bearer ' + sign, 'Accept': 'application/vnd.github+json', 'User-Agent': 'ytracker'}), key=lambda x: x['number']):
+        if 'pull_request' in x or x.get('author_association') not in connect.TRUSTED or not str(x.get('title')).startswith('Connect ') or x.get('state_reason') == 'not_planned':
+            continue
+        try:
+            tok = {**connect.read(secret, x.get('body'), unlock), 'made': x['number']}
+            have = next((t for t in tokens if t['platform'] == tok['platform'] and handle(t['handle']) == tok['handle']), None)
+            if tok['handle'] not in wanted or have and have.get('by') == 'page' and have['made'] >= tok['made']:
+                continue
+            look(tok)
+        except (ApiError, ValueError, KeyError) as e:
+            print(f"::warning::Note {x['number']} couldn't be used: {clean(e)}")
+            continue
+        tokens = [t for t in tokens if t is not have] + [tok]
+        print(f"instagram @{tok['handle']}: connected from note {x['number']}")
+    return tokens
+
+
+def shared(token):
+    out, problem = [], None
+    for path, fields, take in (('me/assigned_instagram_accounts', 'id,username', lambda x: x), ('me/accounts', 'instagram_business_account{id,username}', lambda x: x.get('instagram_business_account'))):
+        try:
+            out += [take(x) for x in call(GRAPH + path + '?' + q(fields=fields, limit=100, access_token=token)).get('data') or []]
+        except ApiError as e:
+            problem = e
+    if not out and problem:
+        raise problem
+    return {handle(x.get('username')): x['id'] for x in out if x}
+
+
+def pasted(tokens, wanted):
+    token = env('META_TOKEN', '')
+    mark = hashlib.sha256(token.encode()).hexdigest()[:12]
+    tokens = [t for t in tokens if t.get('by') != 'key' or token and t['made'] == mark]
+    left = wanted - {handle(t['handle']) for t in tokens if t['platform'] == 'instagram'}
+    if token and left:
+        found = shared(token)
+        tokens += [{'platform': 'instagram', 'handle': h, 'id': str(found[h]), 'token': token, 'by': 'key', 'made': mark} for h in sorted(left) if h in found]
+        for h in sorted(left - set(found)):
+            print(f"::warning::META_TOKEN doesn't reach @{h}. It reaches {', '.join('@' + x for x in sorted(found)) or 'no Instagram account'}.")
+    return tokens
+
+
 def who(username, name, avatar, followers, uploads, ident, videos):
     return {'id': str(ident), 'handle': handle(username), 'name': name or username, 'avatar': avatar, 'followers': num(followers), 'uploads': num(uploads), 'videos': videos}
 
@@ -862,8 +918,9 @@ def texts(store, brands, key):
         print(f'{len(todo)} YouTube descriptions read')
 
 
-def explain(e):
-    return ('Reconnect this account in Channel Hub. ' if getattr(e, 'auth', False) else '') + clean(e if isinstance(e, ApiError) else f'{type(e).__name__}: {e}')
+def explain(e, tok=None):
+    again = 'Connect this account again. ' if (tok or {}).get('by') else 'Reconnect this account in Channel Hub. '
+    return (again if getattr(e, 'auth', False) else '') + clean(e if isinstance(e, ApiError) else f'{type(e).__name__}: {e}')
 
 
 def read_box(path, key):
@@ -880,7 +937,8 @@ def main():
     if len(sys.argv) != 2:
         sys.exit('usage: social.py path/to/store')
     store = sys.argv[1]
-    brands = load(env('BRANDS_FILE', 'brands.json')).get('brands') or []
+    setup = load(env('BRANDS_FILE', 'brands.json'))
+    brands = setup.get('brands') or []
     index_path, box_path = (os.path.join(store, n) for n in ('social.json', 'private.bin'))
     vault_path, was = env('VAULT_FILE', os.path.join(store, os.pardir, 'vault', 'tokens')), None
     previous = {(a['platform'], a['handle']): a for a in load(index_path).get('accounts') or []}
@@ -901,6 +959,16 @@ def main():
                 mine.update({k: v for k, v in t.items() if k != 'quick'})
             if mine and mine.get('quick') and mine['quick'].get('made') == (t.get('quick') or {}).get('made'):
                 mine['quick'].update(t['quick'])
+            if not mine and t.get('by'):
+                tokens.append(t)
+    if key:
+        wanted = {handle(b.get('instagram')) for b in brands} - {''} - {handle(t['handle']) for t in tokens if t['platform'] == 'instagram' and not t.get('by')}
+        tokens = [t for t in tokens if not t.get('by') or handle(t['handle']) in wanted]
+        for step in (lambda: handed(secret, tokens, wanted), lambda: pasted(tokens, wanted)):
+            try:
+                tokens = step()
+            except (ApiError, KeyError, ValueError, TypeError, OSError) as e:
+                print(f'::warning::Looking for a new sign-in: {clean(e)}')
     private, body = {'v': 1, 'accounts': {}}, None
     try:
         body = read_box(box_path, key)
@@ -936,10 +1004,10 @@ def main():
                 got, problem = {'instagram': pull_instagram, 'facebook': pull_facebook, 'tiktok': pull_tiktok, 'x': pull_x}[platform](tok, old, P)
                 data = merge(platform, got, old)
                 write(path, data)
-                entry.update(name=data['name'], avatar=data['avatar'], updated=NOW, stats=data['stats'], error=explain(problem) if problem else None, private=True)
+                entry.update(name=data['name'], avatar=data['avatar'], updated=NOW, stats=data['stats'], error=explain(problem, tok) if problem else None, private=True)
                 print(f"{platform} @{name}: {data['stats']['views']} views, {len(data['videos'])} videos")
         except (ApiError, KeyError, ValueError, TypeError, IndexError) as e:
-            entry = {**previous.get((platform, name), {}), **entry, 'error': explain(e), 'failed': NOW}
+            entry = {**previous.get((platform, name), {}), **entry, 'error': explain(e, tok), 'failed': NOW}
             print(f"::warning::{platform} @{name}: {entry['error']}")
         finally:
             was = keep_sign_ins(was)
@@ -963,6 +1031,8 @@ def main():
                 before = b''
             write(raw_path, lock(key, before + b''.join(json.dumps(x, ensure_ascii=False, separators=(',', ':')).encode() + b'\n' for x in RAW)))
     write(index_path, {'v': 1, 'updated': NOW, 'locked': bool(key), 'brands': brands, 'accounts': list(accounts.values())})
+    if key and setup.get('meta'):
+        write(os.path.join(store, 'connect.json'), {'v': 1, 'repo': env('GITHUB_REPOSITORY', ''), **setup['meta'], 'key': connect.b64(connect.pair(secret)[1]), 'accounts': [{'platform': 'instagram', 'handle': handle(b['instagram']), 'brand': b['name']} for b in brands if b.get('instagram')]})
 
 
 if __name__ == '__main__':
