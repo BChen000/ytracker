@@ -44,7 +44,7 @@ Facebook's normal sign-in screen isn't used, because it is switched off for this
 
 ## Posting by itself
 
-`post.py` posts queued clips at their set times, with no computer of yours on. Each queued clip is a draft release in this repository, which only people with access can see. The draft holds the video files and the plan: which platforms, when, and with what words. Every 10 minutes `record.yml` checks for something due and starts `post.yml`.
+`post.py` posts queued clips at their set times, with no computer of yours on. Each queued clip has a draft release in this repository, which only people with access can see. It holds the plan: which platforms, when, and with what words. The video itself waits on the `clips` branch, locked so only the uploader can open it (P-256, AES-256, HMAC). You can also drop a video file straight into the draft. Every 10 minutes `record.yml` checks for something due and starts `post.yml`.
 
 - **Yes first:** a plan is only posted once it says `"go": true`. Setting `"auto": true` in `posting.json` posts every plan without asking. `"on": false` stops everything.
 - **Limits:** one clip per platform per run, and at most `per_day` in 24 hours. A clip more than `late_hours` late is skipped.
@@ -53,7 +53,7 @@ Facebook's normal sign-in screen isn't used, because it is switched off for this
 
 Instagram and Facebook use `META_TOKEN`, which needs `instagram_content_publish` and `pages_manage_posts` for this. YouTube needs its own sign-in first. TikTok hides posts from unapproved apps, so it isn't posted from here.
 
-`python3 post.py list` shows the queue. `python3 post.py add PLAN.json FILES...` adds a clip. What was posted together is matched in Money Hub by itself.
+`python3 post.py list` shows the queue. `python3 post.py add PLAN.json FILES...` locks the files and adds a clip. What was posted together is matched in Money Hub by itself.
 
 ## Data
 
