@@ -1,0 +1,54 @@
+name: YouTube sign-in
+
+on:
+  workflow_dispatch:
+    inputs:
+      brand:
+        description: Brand name from brands.json
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: youtube-sign-in
+  cancel-in-progress: true
+
+jobs:
+  signin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Get the YouTube sign-ins
+        uses: actions/cache/restore@v5
+        with:
+          path: uploads
+          key: uploads-${{ github.run_id }}
+          restore-keys: uploads-
+
+      - name: Sign in
+        env:
+          BRAND: ${{ inputs.brand }}
+          GH_TOKEN: ${{ github.token }}
+          HUB_TOKENS: ${{ secrets.HUB_TOKENS }}
+          TZ_NAME: ${{ vars.TZ_NAME }}
+          YT_OAUTH_CLIENT_ID: ${{ secrets.YT_OAUTH_CLIENT_ID }}
+          YT_OAUTH_CLIENT_SECRET: ${{ secrets.YT_OAUTH_CLIENT_SECRET }}
+        run: python3 post.py signin "$BRAND"
+
+      - name: Keep it
+        uses: actions/cache/save@v5
+        with:
+          path: uploads
+          key: uploads-${{ github.run_id }}
+
+      - name: Check it was kept
+        uses: actions/cache/restore@v5
+        with:
+          path: uploads
+          key: uploads-${{ github.run_id }}
+          lookup-only: true
+          fail-on-cache-miss: true
