@@ -157,8 +157,13 @@ def unseal(path, target, want):
         head = f.read(len(MARK) + 65 + 32 + 16)
     first, tag, iv = head[5:70], head[70:102], head[102:118]
     private = own_key()
-    enc, mac = halves(private, first, first, public_key(private))
-    if head[:5] != MARK or not hmac.compare_digest(tag, tag_of(path, mac, iv, len(head))):
+    if head[:5] != MARK or len(iv) != 16:
+        raise Refused('this file was not locked by the uploader')
+    try:
+        enc, mac = halves(private, first, first, public_key(private))
+    except ApiError:
+        raise Refused('this file was not locked by the uploader') from None
+    if not hmac.compare_digest(tag, tag_of(path, mac, iv, len(head))):
         raise Refused('this clip was locked for another key, so it has to be queued again')
     turn(path, target, enc, iv, len(head))
     if want and sha(target) != want['sha']:
@@ -600,6 +605,9 @@ def take():
                 print(f"{order['do']}: {order['tag']}")
             except (Refused, KeyError, ValueError, TypeError) as e:
                 print(f'::warning::An order could not be read, so it was dropped: {plain(e)}')
+            except ApiError as e:
+                print(f'::warning::An order has to wait for the next run: {plain(e)}')
+                continue
             seen.add(n)
     needed = {f['at'] for i in items.values() if any(x.get('state') not in DONE for x in i['plan']['posts'].values()) for f in (i['plan'].get('files') or {}).values()}
     rewrite(lambda old, now: {n: h for n, h in now.items() if n not in seen and (n in needed or n.startswith('order-') or old != tip)})
