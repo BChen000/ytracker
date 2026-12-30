@@ -31,11 +31,13 @@ NAMES = {'youtube': 'YouTube', 'instagram': 'Instagram', 'facebook': 'Facebook',
 RULES = {'on': True, 'auto': False, 'late_hours': 12, 'tries': 3, 'per_day': {'youtube': 20, 'instagram': 25, 'facebook': 25}, **load(env('POSTING_FILE', 'posting.json'))}
 WAIT = float(env('POST_WAIT', '15'))
 ZONE = ZoneInfo(env('TZ_NAME', 'America/New_York'))
-DONE = ('posted', 'failed', 'late', 'by hand')
+DONE = ('posted', 'failed', 'late', 'by hand', 'cancelled')
 CURVE = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551
 PRIVATE = bytes.fromhex('3041020100301306072a8648ce3d020106082a8648ce3d030107042730250201010420')
 PUBLIC = bytes.fromhex('3059301306072a8648ce3d020106082a8648ce3d030107034200')
 MARK = b'clip1'
+DEVICE = env('YT_DEVICE_URL', 'https://oauth2.googleapis.com/device/code')
+YT_SIGNS = env('UPLOADS_FILE', 'uploads/youtube')
 
 
 class Refused(Exception):
@@ -159,7 +161,7 @@ def unseal(path, target, want):
     if head[:5] != MARK or not hmac.compare_digest(tag, tag_of(path, mac, iv, len(head))):
         raise Refused('this clip was locked for another key, so it has to be queued again')
     turn(path, target, enc, iv, len(head))
-    if sha(target) != want['sha']:
+    if want and sha(target) != want['sha']:
         raise Refused('this clip was damaged on the way')
 
 
@@ -172,7 +174,7 @@ def words(plan):
     for p in ORDER:
         x = plan['posts'].get(p)
         if x:
-            state = {'posted': 'posted ' + (x.get('link') or ''), 'failed': 'failed: ' + (x.get('why') or ''), 'late': 'skipped, too late', 'posting': 'being posted', 'by hand': 'by hand'}.get(x.get('state'), 'waiting' if plan.get('go') or RULES['auto'] else 'needs your yes')
+            state = {'posted': 'posted ' + (x.get('link') or ''), 'failed': 'failed: ' + (x.get('why') or ''), 'late': 'skipped, too late', 'posting': 'being posted', 'by hand': 'by hand', 'cancelled': 'cancelled'}.get(x.get('state'), 'waiting' if plan.get('go') or RULES['auto'] else 'needs your yes')
             lines.append(f"- {NAMES[p]}: {clock(when(x['at']))}, {state}".rstrip(', '))
     return '\n'.join(lines) + '\n\n```json\n' + json.dumps(plan, ensure_ascii=False, indent=1) + '\n```\n'
 
@@ -187,7 +189,7 @@ def queue():
                 try:
                     plan = json.loads(found[1])
                     plan['posts'], plan['title'], plan['brand']
-                    out.append({'id': r['id'], 'files': {a['name']: a for a in r.get('assets') or []}, 'plan': plan})
+                    out.append({'id': r['id'], 'tag': r['tag_name'], 'files': {a['name']: a for a in r.get('assets') or []}, 'plan': plan})
                 except (ValueError, KeyError, TypeError):
                     print(f"::warning::The plan in {r.get('name')} can't be read, so it was left alone.")
         if len(rows) < 100:
@@ -221,13 +223,17 @@ def todo(items):
     return out
 
 
+def clip(name):
+    return send(f'{API}repos/{REPO}/contents/{name}?ref=clips', None, {'Authorization': 'Bearer ' + env('GH_TOKEN', ''), 'Accept': 'application/vnd.github.raw+json', 'User-Agent': 'ytracker'})[2]
+
+
 def fetch(item, name):
     sealed = (item['plan'].get('files') or {}).get(name)
     if sealed:
         path = os.path.join(env('RUNNER_TEMP', '/tmp'), sealed['sha'][:20] + '.mp4')
         if not os.path.exists(path):
             with open(path + '.clip', 'wb') as f:
-                f.write(send(f"{API}repos/{REPO}/contents/{sealed['at']}?ref=clips", None, {'Authorization': 'Bearer ' + env('GH_TOKEN', ''), 'Accept': 'application/vnd.github.raw+json', 'User-Agent': 'ytracker'})[2])
+                f.write(clip(sealed['at']))
             unseal(path + '.clip', path + '.open', sealed)
             os.replace(path + '.open', path)
             os.remove(path + '.clip')
@@ -340,16 +346,16 @@ def facebook(item, x, brand, save):
 
 
 def youtube(item, x, brand, save):
-    tok = next((t for t in signs() if t.get('platform') == 'youtube' and t.get('id') == brand.get('youtube') and t.get('upload')), None)
-    if not tok:
+    kept = signs().get(brand.get('youtube'))
+    if not kept:
         raise Refused("YouTube isn't connected for uploads yet")
-    r = social.form(social.GOOGLE, client_id=tok['client_id'], client_secret=tok['client_secret'], refresh_token=tok['refresh'], grant_type='refresh_token')
+    r = social.form(social.GOOGLE, client_id=env('YT_OAUTH_CLIENT_ID', ''), client_secret=env('YT_OAUTH_CLIENT_SECRET', ''), refresh_token=kept['refresh'], grant_type='refresh_token')
     sign = {'Authorization': 'Bearer ' + r['access_token']}
-    mine = call(social.YT + 'channels?' + q(part='id,contentDetails', mine='true'), None, sign).get('items') or []
-    if not mine or mine[0]['id'] != tok['id']:
+    mine = own_channel(sign)
+    if mine.get('id') != brand['youtube']:
         raise Refused('this sign-in belongs to a different YouTube channel')
     if x.get('state') == 'posting':
-        rows = call(social.YT + 'playlistItems?' + q(part='snippet', playlistId=mine[0]['contentDetails']['relatedPlaylists']['uploads'], maxResults=15), None, sign).get('items') or []
+        rows = call(social.YT + 'playlistItems?' + q(part='snippet', playlistId=mine['contentDetails']['relatedPlaylists']['uploads'], maxResults=15), None, sign).get('items') or []
         for v in rows:
             if v['snippet']['title'].strip() == x['title'].strip() and when(v['snippet']['publishedAt']) >= x['began'] - 5 * MINUTE:
                 ident = v['snippet']['resourceId']['videoId']
@@ -370,13 +376,67 @@ def youtube(item, x, brand, save):
 SENDERS = {'instagram': instagram, 'facebook': facebook, 'youtube': youtube}
 
 
+def hub_key():
+    try:
+        return json.loads(env('HUB_TOKENS', '{}'))['key']
+    except (ValueError, KeyError, TypeError):
+        raise Refused('the recorder has no key of its own yet') from None
+
+
 def signs():
     try:
-        box = json.loads(env('HUB_TOKENS', '{}'))
-        with open(env('VAULT_FILE', 'vault/tokens'), 'rb') as f:
-            return json.loads(social.unlock(box['key'], f.read()) or '[]')
-    except (OSError, ValueError, KeyError, TypeError):
-        return []
+        with open(YT_SIGNS, 'rb') as f:
+            return json.loads(social.unlock(hub_key(), f.read()) or '{}')
+    except (OSError, ValueError):
+        return {}
+
+
+def own_channel(sign):
+    return (call(social.YT + 'channels?' + q(part='id,snippet,contentDetails', mine='true'), None, sign).get('items') or [{}])[0]
+
+
+def tell(text):
+    have = next((r for r in hub(f'repos/{REPO}/releases?per_page=100') if r.get('draft') and r.get('tag_name') == 'youtube-sign-in'), None)
+    body = {'tag_name': 'youtube-sign-in', 'name': 'YouTube sign-in', 'body': text, 'draft': True}
+    hub(f"repos/{REPO}/releases/{have['id']}" if have else f'repos/{REPO}/releases', 'PATCH' if have else 'POST', body)
+
+
+def signin(name):
+    brand = next((b for b in load('brands.json').get('brands') or [] if b['name'].lower() == name.strip().lower()), None)
+    app = {'client_id': env('YT_OAUTH_CLIENT_ID', ''), 'client_secret': env('YT_OAUTH_CLIENT_SECRET', '')}
+    if not brand or not brand.get('youtube'):
+        raise Refused(f'{name} has no YouTube channel in brands.json')
+    if not all(app.values()):
+        raise Refused('YT_OAUTH_CLIENT_ID and YT_OAUTH_CLIENT_SECRET are not saved on GitHub yet')
+    head = {'Content-Type': 'application/x-www-form-urlencoded'}
+    r = json.loads(send(DEVICE, urllib.parse.urlencode({'client_id': app['client_id'], 'scope': 'https://www.googleapis.com/auth/youtube'}).encode(), head)[2])
+    gap, end = float(r.get('interval') or 5), time.time() + min(float(r.get('expires_in') or 1800), 1800)
+    tell(f"{brand['name']}: open {r.get('verification_url') or 'https://www.google.com/device'}, type {r['user_code']}, and pick the {brand['name']} channel. Good until {clock(end * 1000)}.")
+    print('Waiting for the sign-in.')
+    while time.time() < end:
+        time.sleep(min(gap, WAIT))
+        try:
+            got = json.loads(send(social.GOOGLE, urllib.parse.urlencode({**app, 'device_code': r['device_code'], 'grant_type': 'urn:ietf:params:oauth:grant-type:device_code'}).encode(), head)[2])
+            break
+        except ApiError as e:
+            if 'slow_down' in str(e):
+                gap += 5
+            elif 'authorization_pending' not in str(e) and not e.retry:
+                tell(f"{brand['name']}: the sign-in was refused. {clean(e)}")
+                raise
+    else:
+        tell(f"{brand['name']}: nobody typed the code in time. Start again.")
+        raise Refused('nobody typed the code in time')
+    mine = own_channel({'Authorization': 'Bearer ' + got['access_token']})
+    if mine.get('id') != brand['youtube']:
+        seen = (mine.get('snippet') or {}).get('title') or 'no channel'
+        tell(f"{brand['name']}: that signed in {seen}, not {brand['name']}. Start again and pick {brand['name']}.")
+        raise Refused(f'that was {seen}')
+    if not got.get('refresh_token'):
+        raise Refused('Google gave no lasting sign-in')
+    write(YT_SIGNS, social.lock(hub_key(), json.dumps({**signs(), brand['youtube']: {'refresh': got['refresh_token'], 't': NOW}}).encode()))
+    tell(f"{brand['name']}: connected for uploads.")
+    print(f"{brand['name']} is connected for uploads.")
 
 
 def plain(e):
@@ -434,37 +494,49 @@ def links(path):
     write(path, {'links': out})
 
 
-def store_clips(files, theirs, waiting):
-    origin, work = tool('git', 'remote', 'get-url', 'origin').decode().strip(), tempfile.mkdtemp(prefix='clips_')
-    git = lambda *a: tool('git', *a, cwd=work)
-    git('init', '-q', '.')
-    git('remote', 'add', 'origin', origin)
-    new = {os.path.basename(f): seal(f, work, theirs) for f in files}
-    for turn_no in range(4):
-        old = git('ls-remote', 'origin', 'refs/heads/clips').decode().split('\t')[0].strip()
-        have = {}
-        if old:
-            git('fetch', '-q', '--depth', '1', 'origin', 'clips')
-            for line in git('ls-tree', 'FETCH_HEAD').decode().splitlines():
-                info, name = line.split('\t', 1)
-                have[name] = info.split()[2]
-        table = {n: have[n] for n in waiting & set(have)}
-        for x in new.values():
-            table.setdefault(x['at'], git('hash-object', '-w', x['at']).decode().strip())
-        tree = tool('git', 'mktree', data=''.join(f'100644 blob {h}\t{n}\n' for n, h in sorted(table.items())).encode(), cwd=work).decode().strip()
-        commit = git('-c', 'user.name=uploader', '-c', 'user.email=uploader@users.noreply.github.com', 'commit-tree', tree, '-m', 'Locked clips waiting to be posted').decode().strip()
+def branch():
+    git = lambda *a: tool('git', *a).decode()
+    old = git('ls-remote', 'origin', 'refs/heads/clips').split('\t')[0].strip()
+    if not old:
+        return '', {}
+    git('fetch', '-q', '--depth', '1', '--filter=blob:none', 'origin', 'refs/heads/clips')
+    return old, {line.split('\t', 1)[1]: line.split('\t', 1)[0].split()[2] for line in git('ls-tree', old).splitlines()}
+
+
+def rewrite(change):
+    for left in (3, 2, 1, 0):
+        old, table = branch()
+        new = change(old, table)
+        if new == table:
+            return
+        tree = tool('git', 'mktree', '--missing', data=''.join(f'100644 blob {h}\t{n}\n' for n, h in sorted(new.items())).encode()).decode().strip()
+        commit = tool('git', '-c', 'user.name=uploader', '-c', 'user.email=uploader@users.noreply.github.com', 'commit-tree', tree, '-m', 'Locked clips waiting to be posted').decode().strip()
         try:
-            git('push', '-q', f'--force-with-lease=refs/heads/clips:{old}', 'origin', f'{commit}:refs/heads/clips')
-            return new
+            tool('git', 'push', '-q', f'--force-with-lease=refs/heads/clips:{old}', 'origin', f'{commit}:refs/heads/clips')
+            return
         except ApiError as e:
-            if turn_no == 3 or not re.search('stale|rejected|lock', str(e)):
+            if not left or not re.search('stale|rejected|lock', str(e)):
                 raise
             time.sleep(2)
 
 
-def add(plan_path, files):
-    plan = load(plan_path)
-    names = {os.path.basename(f) for f in files}
+def drop_off(order, files):
+    theirs = unb64(call(env('QUEUE_KEY_URL', f"https://{REPO.split('/')[0].lower()}.github.io/{REPO.split('/')[1]}/queue.json"))['key'])
+    with tempfile.TemporaryDirectory() as folder:
+        fresh = {}
+        for f in files:
+            x = seal(f, folder, theirs)
+            order['plan'].setdefault('files', {})[os.path.basename(f)] = x
+            fresh[x['at']] = tool('git', 'hash-object', '-w', os.path.join(folder, x['at'])).decode().strip()
+        note = os.path.join(folder, 'order.json')
+        with open(note, 'w', encoding='utf-8') as f:
+            json.dump(order, f, ensure_ascii=False)
+        x = seal(note, folder, theirs)
+        fresh[f"order-{time.strftime('%Y%m%d-%H%M%S', time.gmtime())}-{secrets.token_hex(3)}.clip"] = tool('git', 'hash-object', '-w', os.path.join(folder, x['at'])).decode().strip()
+        rewrite(lambda old, table: {**fresh, **table})
+
+
+def check(plan, names):
     for p, x in plan['posts'].items():
         when(x['at'])
         if x.get('file') and x['file'] not in names:
@@ -473,14 +545,64 @@ def add(plan_path, files):
             sys.exit('The YouTube title needs 1 to 100 letters')
         if len(x.get('text') or '') > (5000 if p == 'youtube' else 2200):
             sys.exit(f'The {NAMES[p]} text is too long')
+
+
+def add(plan_path, files):
+    plan = load(plan_path)
+    check(plan, {os.path.basename(f) for f in files})
     for f in files:
         if os.path.getsize(f) > 95_000_000:
             sys.exit(f'{os.path.basename(f)} is over 95 MB')
-    waiting = {x['at'] for i in queue() if any(p.get('state') not in DONE for p in i['plan']['posts'].values()) for x in (i['plan'].get('files') or {}).values()}
-    plan['files'] = store_clips(files, unb64(call(env('QUEUE_KEY_URL', f"https://{REPO.split('/')[0].lower()}.github.io/{REPO.split('/')[1]}/queue.json"))['key']), waiting)
-    tag = 'post-' + time.strftime('%Y%m%d-%H%M%S', time.gmtime())
-    hub(f'repos/{REPO}/releases', 'POST', {'tag_name': tag, 'name': plan['title'][:80], 'body': words(plan), 'draft': True})
-    print(f"queued as {tag}: " + ', '.join(f"{NAMES[p]} {clock(when(x['at']))}" for p, x in plan['posts'].items()))
+    tag = f"post-{time.strftime('%Y%m%d-%H%M%S', time.gmtime())}-{secrets.token_hex(2)}"
+    drop_off({'do': 'add', 'tag': tag, 'plan': plan}, files)
+    print(f"dropped off as {tag}: " + ', '.join(f"{NAMES[p]} {clock(when(x['at']))}" for p, x in plan['posts'].items()))
+
+
+def merge(plan, new):
+    for k, v in new.items():
+        if k == 'posts':
+            for p, x in v.items():
+                have = plan['posts'].setdefault(p, {})
+                if have.get('state') not in ('posted', 'posting', 'by hand'):
+                    have.update(x)
+                    if have.get('state') in ('failed', 'late', 'cancelled'):
+                        for gone in ('state', 'why', 'tries', 'box', 'began'):
+                            have.pop(gone, None)
+        elif k != 'files':
+            plan[k] = v
+
+
+def take():
+    tip, table = branch()
+    if not table:
+        return
+    items, seen = {i['tag']: i for i in queue()}, set()
+    with tempfile.TemporaryDirectory() as folder:
+        for n in sorted(n for n in table if n.startswith('order-')):
+            path = os.path.join(folder, n)
+            try:
+                with open(path, 'wb') as f:
+                    f.write(clip(n))
+                unseal(path, path + '.json', None)
+                order = load(path + '.json')
+                have = items.get(order['tag'])
+                if order['do'] == 'add' and not have:
+                    r = hub(f'repos/{REPO}/releases', 'POST', {'tag_name': order['tag'], 'name': order['plan']['title'][:80], 'body': words(order['plan']), 'draft': True})
+                    items[order['tag']] = {'id': r['id'], 'tag': order['tag'], 'files': {}, 'plan': order['plan']}
+                elif order['do'] == 'change' and have:
+                    merge(have['plan'], order['plan'])
+                    keep(have)
+                elif order['do'] == 'cancel' and have:
+                    for x in have['plan']['posts'].values():
+                        if x.get('state') not in (*DONE, 'posting'):
+                            x['state'] = 'cancelled'
+                    keep(have)
+                print(f"{order['do']}: {order['tag']}")
+            except (Refused, KeyError, ValueError, TypeError) as e:
+                print(f'::warning::An order could not be read, so it was dropped: {plain(e)}')
+            seen.add(n)
+    needed = {f['at'] for i in items.values() if any(x.get('state') not in DONE for x in i['plan']['posts'].values()) for f in (i['plan'].get('files') or {}).values()}
+    rewrite(lambda old, now: {n: h for n, h in now.items() if n not in seen and (n in needed or n.startswith('order-') or old != tip)})
 
 
 def b64(raw):
@@ -503,11 +625,24 @@ def main():
         write(sys.argv[2], {'v': 1, 'key': b64(public_key(own_key()))})
     elif what == 'add' and len(sys.argv) > 3:
         add(sys.argv[2], sys.argv[3:])
+    elif what == 'take':
+        take()
+    elif what == 'signin' and len(sys.argv) == 3:
+        try:
+            signin(sys.argv[2])
+        except (Refused, ApiError) as e:
+            sys.exit(f'::error::{plain(e)}')
+    elif what == 'change' and len(sys.argv) == 4:
+        drop_off({'do': 'change', 'tag': sys.argv[2], 'plan': load(sys.argv[3])}, [])
+        print('dropped off')
+    elif what == 'cancel' and len(sys.argv) == 3:
+        drop_off({'do': 'cancel', 'tag': sys.argv[2], 'plan': {}}, [])
+        print('dropped off')
     elif what == 'list':
         for i in queue():
-            print(words(i['plan']).split('\n\n```')[0] + '\n')
+            print(i['tag'] + '\n' + words(i['plan']).split('\n\n```')[0] + '\n')
     else:
-        sys.exit('usage: post.py due | run | list | links FILE | key FILE | add PLAN.json FILES...')
+        sys.exit('usage: post.py take | due | run | list | links FILE | key FILE | add PLAN.json FILES... | change TAG PLAN.json | cancel TAG | signin BRAND')
 
 
 if __name__ == '__main__':

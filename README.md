@@ -51,9 +51,9 @@ Facebook's normal sign-in screen isn't used, because it is switched off for this
 - **No doubles:** the draft is marked before each post goes out. If an answer gets lost, the next run looks on the platform first.
 - **Trouble:** a post that fails says why in its draft, and GitHub emails you.
 
-Instagram and Facebook use `META_TOKEN`, which needs `instagram_content_publish` and `pages_manage_posts` for this. YouTube needs its own sign-in first. TikTok hides posts from unapproved apps, so it isn't posted from here.
+Instagram and Facebook use `META_TOKEN`, which needs `instagram_content_publish` and `pages_manage_posts` for this. YouTube needs `YT_OAUTH_CLIENT_ID` and `YT_OAUTH_CLIENT_SECRET` (a Google client of the type TVs and Limited Input devices). Then `signin.yml` runs once per channel. It writes a code into the draft called YouTube sign-in, and you type that at google.com/device. TikTok hides posts from unapproved apps, so it isn't posted from here.
 
-`python3 post.py list` shows the queue. `python3 post.py add PLAN.json FILES...` locks the files and adds a clip. What was posted together is matched in Money Hub by itself.
+`python3 post.py list` shows the queue. `python3 post.py add PLAN.json FILES...` locks a clip and its plan and drops both on the `clips` branch. The next run turns the plan into a draft. `change TAG PLAN.json` edits a waiting plan and `cancel TAG` stops it. What was posted together is matched in Money Hub by itself.
 
 ## Data
 

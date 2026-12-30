@@ -33,6 +33,14 @@ jobs:
           key: vault-${{ github.run_id }}
           restore-keys: vault-
 
+      - name: Keep the YouTube sign-ins from expiring
+        continue-on-error: true
+        uses: actions/cache/restore@v5
+        with:
+          path: uploads
+          key: uploads-${{ github.run_id }}
+          restore-keys: uploads-
+
       - id: record
         name: Record
         env:
@@ -75,7 +83,10 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
+          HUB_TOKENS: ${{ secrets.HUB_TOKENS }}
+          TZ_NAME: ${{ vars.TZ_NAME }}
         run: |
+          python3 post.py take || echo "::warning::Couldn't take in new clips this run."
           if [ "$(python3 post.py due)" = yes ]; then
             gh api --silent -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/post.yml/dispatches" -f ref="$GITHUB_REF_NAME"
           fi

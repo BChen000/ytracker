@@ -17,13 +17,13 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Get the saved sign-ins
+      - name: Get the YouTube sign-ins
         continue-on-error: true
         uses: actions/cache/restore@v5
         with:
-          path: vault
-          key: vault-${{ github.run_id }}
-          restore-keys: vault-
+          path: uploads
+          key: uploads-${{ github.run_id }}
+          restore-keys: uploads-
 
       - name: Post what is due
         env:
@@ -31,7 +31,8 @@ jobs:
           META_TOKEN: ${{ secrets.META_TOKEN }}
           HUB_TOKENS: ${{ secrets.HUB_TOKENS }}
           TZ_NAME: ${{ vars.TZ_NAME }}
-          VAULT_FILE: vault/tokens
+          YT_OAUTH_CLIENT_ID: ${{ secrets.YT_OAUTH_CLIENT_ID }}
+          YT_OAUTH_CLIENT_SECRET: ${{ secrets.YT_OAUTH_CLIENT_SECRET }}
           STORE: store
         run: |
           mkdir -p store
