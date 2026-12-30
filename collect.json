@@ -4,5 +4,6 @@
   "daily_days": 60,
   "account_hours": 6,
   "meta_posts_per_run": 40,
-  "youtube_details_per_run": 60
+  "youtube_details_per_run": 60,
+  "x_dollars_per_month": 3
 }
