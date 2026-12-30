@@ -10,7 +10,6 @@ permissions:
   pages: write
   id-token: write
   actions: write
-  issues: read
 
 concurrency:
   group: record
@@ -45,7 +44,6 @@ jobs:
           YT_OAUTH_REFRESH_TOKEN: ${{ secrets.YT_OAUTH_REFRESH_TOKEN }}
           HUB_TOKENS: ${{ secrets.HUB_TOKENS }}
           META_TOKEN: ${{ secrets.META_TOKEN }}
-          GH_TOKEN: ${{ github.token }}
           VAULT_FILE: vault/tokens
         run: |
           mkdir -p store site vault
