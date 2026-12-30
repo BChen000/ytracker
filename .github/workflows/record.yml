@@ -77,16 +77,18 @@ jobs:
           [ "$before" = "$(cat vault/tokens 2> /dev/null | sha256sum)" ] || echo "vault=changed" >> "$GITHUB_OUTPUT"
           cp -R store/. site/
           rm -rf site/raw
-          cp -R index.html hub.html connect.html privacy.html metrics.json archivo.woff2 licenses.txt covers site/
+          cp -R index.html hub.html connect.html privacy.html CHANGES.md metrics.json archivo.woff2 licenses.txt covers site/
 
       - name: Start the uploader if something is due
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
           HUB_TOKENS: ${{ secrets.HUB_TOKENS }}
+          META_TOKEN: ${{ secrets.META_TOKEN }}
           TZ_NAME: ${{ vars.TZ_NAME }}
         run: |
           python3 post.py take || echo "::warning::Couldn't take in new clips this run."
+          { python3 post.py status store && cp store/status.json store/status.svg site/; } || echo "::warning::The status wasn't updated this run."
           if [ "$(python3 post.py due)" = yes ]; then
             gh api --silent -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/post.yml/dispatches" -f ref="$GITHUB_REF_NAME"
           fi

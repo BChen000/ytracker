@@ -2,7 +2,15 @@
 
 Records YouTube every 10 minutes, and TikTok, Instagram, Facebook Reels and X once they are connected. It runs in GitHub Actions with no AI. Everything is free except X, which stays off until you add credits. Snapchat has no open way to read its numbers. It shows up in Money Hub once a brand has a `snapchat` name in `brands.json`.
 
-Pages: [YouTube live](https://bchen000.github.io/ytracker/) and [Money Hub](https://bchen000.github.io/ytracker/hub.html).
+Pages: [YouTube live](https://bchen000.github.io/ytracker/), [Money Hub](https://bchen000.github.io/ytracker/hub.html) and its [Status](https://bchen000.github.io/ytracker/hub.html#/status).
+
+## Right now
+
+[![What updates and posts by itself on each platform](https://bchen000.github.io/ytracker/status.svg)](https://bchen000.github.io/ytracker/hub.html#/status)
+
+This picture is redrawn on every run. [What changed](CHANGES.md) lists every update by day.
+
+## Money Hub
 
 Money Hub goes from Social media to a brand to a video. Each level adds up every platform, lists its videos, and can be narrowed to one platform. Every view has its own link:
 
@@ -18,7 +26,8 @@ Money Hub goes from Social media to a brand to a video. Each level adds up every
 1. `record.py` reads public YouTube counts.
 2. `social.py` reads the connected accounts through their official APIs. It checks the account name before saving anything.
 3. `compare.py` matches the same video across platforms and freezes its numbers at 1h, 6h, 24h, 72h, 7d, 14d and 30d. It makes no web requests.
-4. `file-raw.sh` moves finished days of raw answers to the `raw` branch.
+4. `post.py` takes in new clips, starts the uploader when one is due, and writes `status.json` and `status.svg`: what updates and posts by itself, what went out and how many clips wait. Titles of clips that aren't out yet stay in the private drafts.
+5. `file-raw.sh` moves finished days of raw answers to the `raw` branch.
 
 ## Settings
 
@@ -36,9 +45,9 @@ Sign-ins live in the `HUB_TOKENS` repository secret, which Channel Hub writes fo
 
 Both come from one key made in Meta's business settings. [Connect Instagram and Facebook](https://bchen000.github.io/ytracker/connect.html) has the steps and shows whether the key works.
 
-The key belongs to a system user called Money Hub, never expires, and lives in the `META_TOKEN` repository secret. Each run looks for the Instagram accounts and Pages named in `brands.json`. It checks the name of the Instagram account, and the ID, link or a known Reel of the Page, before it records anything. Meta may list no Instagram accounts when the app and the account share a business portfolio, so `instagram_id` names the account to try.
+The key belongs to a system user, never expires, and lives in the `META_TOKEN` repository secret. Each run looks for the Instagram accounts and Pages named in `brands.json`. It checks the name of the Instagram account, and the ID, link or a known Reel of the Page, before it records anything. Meta may list no Instagram accounts when the app and the account share a business portfolio, so `instagram_id` names the account to try.
 
-To add another account later, put it in the same portfolio, assign it to Money Hub, and add its name to `brands.json`. The key stays the same.
+To add another account later, put it in the same portfolio, assign it to the system user, and add its name to `brands.json`. The key stays the same.
 
 Facebook's normal sign-in screen isn't used, because it is switched off for this Meta app.
 

@@ -836,7 +836,7 @@ def find_instagram(token, brand):
             if e.auth or e.retry or e.limit:
                 raise
             trouble = e
-    raise ApiError(f"The key can't open @{name} on Instagram yet. Give Money Hub access to it in step 3." + (f' Meta said: {trouble}' if trouble else ''))
+    raise ApiError(f"The key can't open @{name} on Instagram yet. Give the system user access to it in step 3." + (f' Meta said: {trouble}' if trouble else ''))
 
 
 def find_page(token, brand, store):
@@ -855,7 +855,7 @@ def find_page(token, brand, store):
         if known & {r['id'] for r in listed(own, ident + '/video_reels', 'id')[0]}:
             return ident
     seen = ', '.join(sorted(x.get('name') or i for i, x in pages.items()))
-    raise ApiError(f"The key can't open the {brand['name']} Facebook Page yet. " + (f'It opens {seen}.' if seen else 'Give Money Hub access to it in step 3.') + (f' Meta said: {trouble}' if trouble and not seen else ''))
+    raise ApiError(f"The key can't open the {brand['name']} Facebook Page yet. " + (f'It opens {seen}.' if seen else 'Give the system user access to it in step 3.') + (f' Meta said: {trouble}' if trouble and not seen else ''))
 
 
 def from_key(tokens, brands, store):
