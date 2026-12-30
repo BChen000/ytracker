@@ -42,6 +42,19 @@ To add another account later, put it in the same portfolio, assign it to Money H
 
 Facebook's normal sign-in screen isn't used, because it is switched off for this Meta app.
 
+## Posting by itself
+
+`post.py` posts queued clips at their set times, with no computer of yours on. Each queued clip is a draft release in this repository, which only people with access can see. The draft holds the video files and the plan: which platforms, when, and with what words. Every 10 minutes `record.yml` checks for something due and starts `post.yml`.
+
+- **Yes first:** a plan is only posted once it says `"go": true`. Setting `"auto": true` in `posting.json` posts every plan without asking. `"on": false` stops everything.
+- **Limits:** one clip per platform per run, and at most `per_day` in 24 hours. A clip more than `late_hours` late is skipped.
+- **No doubles:** the draft is marked before each post goes out. If an answer gets lost, the next run looks on the platform first.
+- **Trouble:** a post that fails says why in its draft, and GitHub emails you.
+
+Instagram and Facebook use `META_TOKEN`, which needs `instagram_content_publish` and `pages_manage_posts` for this. YouTube needs its own sign-in first. TikTok hides posts from unapproved apps, so it isn't posted from here.
+
+`python3 post.py list` shows the queue. `python3 post.py add PLAN.json FILES...` adds a clip. What was posted together is matched in Money Hub by itself.
+
 ## Data
 
 On the `data` branch:

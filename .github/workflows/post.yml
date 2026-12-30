@@ -1,0 +1,39 @@
+name: Post the queue
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: post
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Get the saved sign-ins
+        continue-on-error: true
+        uses: actions/cache/restore@v5
+        with:
+          path: vault
+          key: vault-${{ github.run_id }}
+          restore-keys: vault-
+
+      - name: Post what is due
+        env:
+          GH_TOKEN: ${{ github.token }}
+          META_TOKEN: ${{ secrets.META_TOKEN }}
+          HUB_TOKENS: ${{ secrets.HUB_TOKENS }}
+          TZ_NAME: ${{ vars.TZ_NAME }}
+          VAULT_FILE: vault/tokens
+          STORE: store
+        run: |
+          mkdir -p store
+          git fetch --quiet --depth 1 origin data && git archive FETCH_HEAD social | tar -x -C store
+          python3 post.py run
