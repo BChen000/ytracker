@@ -112,7 +112,7 @@ def once(url, data, headers):
             wait = float(e.headers.get('Retry-After') or 0)
         except ValueError:
             wait = 0
-        raise ApiError(clean(f'{e.code}: {message}'), e.code, auth, early, limit, e.code >= 500 or kind in (1, 2) or (limit and 0 < wait <= 30), wait, isinstance(kind, int) and (kind in (3, 10) or 200 <= kind < 300) and 'permission' in str(message).lower()) from None
+        raise ApiError(clean(f'{e.code}: {message}'), e.code, auth, early, limit, e.code >= 500 or kind in (1, 2) or (limit and 0 < wait <= 30) or (e.code == 403 and raw.lstrip().startswith('<')), wait, isinstance(kind, int) and (kind in (3, 10) or 200 <= kind < 300) and 'permission' in str(message).lower()) from None
     except (urllib.error.URLError, OSError, ValueError, IndexError) as e:
         raise ApiError(clean(e), retry=True) from None
 
