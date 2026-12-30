@@ -16,8 +16,6 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
-import connect
-
 
 def env(name, default):
     return (os.environ.get(name) or default).strip()
@@ -31,7 +29,6 @@ YTA = env('YT_ANALYTICS_BASE', 'https://youtubeanalytics.googleapis.com/v2/') + 
 GOOGLE = env('YT_TOKEN_URL', 'https://oauth2.googleapis.com/token')
 YT = env('YT_API_BASE', 'https://www.googleapis.com/youtube/v3/')
 XAPI = env('X_API_BASE', 'https://api.x.com/2/')
-GITHUB = env('GITHUB_API_URL', 'https://api.github.com') + '/'
 HOUR = 3_600_000
 DAY = 24 * HOUR
 MARKS = [HOUR * h for h in (1, 6, 24, 72, 168, 336, 720)]
@@ -81,14 +78,14 @@ YT_MONEY = ['estimatedRevenue', 'estimatedAdRevenue', 'grossRevenue', 'cpm', 'pl
 
 
 class ApiError(Exception):
-    def __init__(self, message, code=0, auth=False, early=False, limit=False, retry=False, wait=0):
+    def __init__(self, message, code=0, auth=False, early=False, limit=False, retry=False, wait=0, denied=False):
         super().__init__(message)
-        self.code, self.auth, self.early, self.limit, self.retry, self.wait = code, auth, early, limit, retry, wait
+        self.code, self.auth, self.early, self.limit, self.retry, self.wait, self.denied = code, auth, early, limit, retry, wait, denied
 
 
-def clean(text):
+def clean(text, most=240):
     text = re.sub(r'(access_token|refresh_token|client_secret|code|key)=[^&\s"]+', r'\1=...', str(text))
-    return re.sub(r'(EAA[\w-]{12,}|AIza[\w-]{20,}|ya29\.[\w.-]+|1//[\w-]{12,}|act\.[\w!.%-]+|rft\.[\w!.%-]+|eyJ[\w.-]{20,})', '...', text)[:240]
+    return re.sub(r'(EAA[\w-]{12,}|AIza[\w-]{20,}|ya29\.[\w.-]+|1//[\w-]{12,}|act\.[\w!.%-]+|rft\.[\w!.%-]+|eyJ[\w.-]{20,})', '...', text)[:most]
 
 
 def once(url, data, headers):
@@ -115,7 +112,7 @@ def once(url, data, headers):
             wait = float(e.headers.get('Retry-After') or 0)
         except ValueError:
             wait = 0
-        raise ApiError(clean(f'{e.code}: {message}'), e.code, auth, early, limit, e.code >= 500 or kind in (1, 2) or (limit and 0 < wait <= 30), wait) from None
+        raise ApiError(clean(f'{e.code}: {message}'), e.code, auth, early, limit, e.code >= 500 or kind in (1, 2) or (limit and 0 < wait <= 30), wait, isinstance(kind, int) and (kind in (3, 10) or 200 <= kind < 300) and 'permission' in str(message).lower()) from None
     except (urllib.error.URLError, OSError, ValueError, IndexError) as e:
         raise ApiError(clean(e), retry=True) from None
 
@@ -273,13 +270,17 @@ def meta(url, names, auth, skip):
     except ApiError as e:
         if e.auth or e.early or e.limit or e.retry:
             raise
+    refused = {}
     for n in ask:
         try:
             take(call(url + q(metric=n, **auth)))
         except ApiError as e:
             if e.auth or e.limit:
                 raise
-            skip[n] = [NOW + 7 * DAY, str(e)[:160]]
+            (refused if e.denied else skip)[n] = [NOW + 7 * DAY, str(e)[:160]]
+            if len(refused) > 2 and not out:
+                raise
+    skip.update(refused)
     return out
 
 
@@ -325,7 +326,7 @@ def pull_instagram(tok, old, P):
                 rec.update(at=NOW, why={IG_NAMES.get(n, n): ['restricted', 'Posted before this became a professional account'] for n in names})
                 continue
             problem = problem or e
-            if e.auth or e.limit:
+            if e.auth or e.limit or e.denied:
                 break
             continue
         fine = {IG_NAMES.get(n, n): round(x / 1000, 2) if n.startswith('ig_reels') else x for n, x in got.items() if num(x) is not None}
@@ -335,8 +336,12 @@ def pull_instagram(tok, old, P):
         v['checked'] = NOW
         note('instagram', v['id'], rec, v['t'], got)
         keep(rec, v['t'], fine, reasons(names, got, skip[v['kind']], v['t'], 2 * DAY, IG_NAMES))
-    if NOW - (P.get('daily_at') or 0) >= ACCOUNT:
-        instagram_days(base, auth, P, num(me.get('followers_count')) or 0)
+    if NOW - (P.get('daily_at') or 0) >= ACCOUNT and not (problem and problem.denied):
+        try:
+            instagram_days(base, auth, P, num(me.get('followers_count')) or 0)
+        except ApiError as e:
+            problem = problem or e
+    unread(seen, problem)
     return who(me.get('username'), me.get('name'), me.get('profile_picture_url'), me.get('followers_count'), me.get('media_count'), tok['id'], rest(seen, old, not url)), problem
 
 
@@ -410,7 +415,7 @@ def pull_facebook(tok, old, P):
             got = meta(f"{GRAPH}{v['id']}/video_insights?", FB_REEL, auth, skip)
         except ApiError as e:
             problem = problem or e
-            if e.auth or e.limit:
+            if e.auth or e.limit or e.denied:
                 break
             continue
         fine = {FB_NAMES[n]: round(x / 1000, 2) if n in ('post_video_avg_time_watched', 'post_video_view_time') else round(x / 100, 4) if 'ad_break' in n else x for n, x in got.items() if n in FB_NAMES and num(x) is not None}
@@ -428,6 +433,7 @@ def pull_facebook(tok, old, P):
         points = sorted([num(k), num(x)] for k, x in graph.items()) if isinstance(graph, dict) else []
         scale = 100 if points and max(x for _, x in points) <= 1.5 else 1
         keep(rec, v['t'], fine, reasons(FB_REEL, got, skip, v['t'], 2 * DAY, FB_NAMES), {'retention': [[k, round(x * scale, 2)] for k, x in points]})
+    unread(seen, problem)
     videos = rest(seen, old, not url)
     return who(tok['handle'], page.get('name'), ((page.get('picture') or {}).get('data') or {}).get('url'), page.get('followers_count'), sum(not v.get('gone') for v in videos), tok['id'], videos), problem
 
@@ -798,61 +804,79 @@ def rest(seen, old, whole):
     return [{k: x for k, x in v.items() if k != 'gone'} for v in seen] + [{**v, 'gone': 1} if whole else v for v in old.get('videos') or [] if v['id'] not in ids]
 
 
+def unread(seen, problem):
+    if problem and problem.denied and not any(v.get('views') is not None for v in seen):
+        raise problem
+
+
 def same(tok, name):
     if handle(name) != handle(tok.get('handle')):
         raise ApiError(f"This connection belongs to @{handle(name) or 'nobody'}, not @{handle(tok.get('handle'))}, so nothing was recorded.", auth=True)
 
 
-def look(tok):
-    me = call(GRAPH + str(tok['id']) + '?' + q(fields='username,followers_count,media_count', access_token=tok['token']))
-    same(tok, me.get('username'))
-    return me
+def listed(token, path, fields):
+    try:
+        return call(GRAPH + path + '?' + q(fields=fields, limit=100, access_token=token)).get('data') or [], None
+    except ApiError as e:
+        if e.auth or e.retry or e.limit:
+            raise
+        return [], e
 
 
-def handed(secret, tokens, wanted):
-    repo, sign = env('GITHUB_REPOSITORY', ''), env('GH_TOKEN', '')
-    if not (secret and wanted and repo and sign):
-        return tokens
-    for x in sorted(call(f'{GITHUB}repos/{repo}/issues?' + q(state='all', per_page=50), None, {'Authorization': 'Bearer ' + sign, 'Accept': 'application/vnd.github+json', 'User-Agent': 'ytracker'}), key=lambda x: x['number']):
-        if 'pull_request' in x or x.get('author_association') not in connect.TRUSTED or not str(x.get('title')).startswith('Connect ') or x.get('state_reason') == 'not_planned':
-            continue
+def find_instagram(token, brand):
+    name, trouble = handle(brand['instagram']), None
+    rows = listed(token, 'me/assigned_instagram_accounts', 'id,username')[0]
+    rows += [p['instagram_business_account'] for p in listed(token, 'me/accounts', 'instagram_business_account{id,username}')[0] if p.get('instagram_business_account')]
+    ident = next((x['id'] for x in rows if handle(x.get('username')) == name), None) or brand.get('instagram_id')
+    if ident:
         try:
-            tok = {**connect.read(secret, x.get('body'), unlock), 'made': x['number']}
-            have = next((t for t in tokens if t['platform'] == tok['platform'] and handle(t['handle']) == tok['handle']), None)
-            if tok['handle'] not in wanted or have and have.get('by') == 'page' and have['made'] >= tok['made']:
-                continue
-            look(tok)
-        except (ApiError, ValueError, KeyError) as e:
-            print(f"::warning::Note {x['number']} couldn't be used: {clean(e)}")
-            continue
-        tokens = [t for t in tokens if t is not have] + [tok]
-        print(f"instagram @{tok['handle']}: connected from note {x['number']}")
-    return tokens
-
-
-def shared(token):
-    out, problem = [], None
-    for path, fields, take in (('me/assigned_instagram_accounts', 'id,username', lambda x: x), ('me/accounts', 'instagram_business_account{id,username}', lambda x: x.get('instagram_business_account'))):
-        try:
-            out += [take(x) for x in call(GRAPH + path + '?' + q(fields=fields, limit=100, access_token=token)).get('data') or []]
+            if handle(call(GRAPH + str(ident) + '?' + q(fields='username', access_token=token)).get('username')) == name:
+                return str(ident)
         except ApiError as e:
-            problem = e
-    if not out and problem:
-        raise problem
-    return {handle(x.get('username')): x['id'] for x in out if x}
+            if e.auth or e.retry or e.limit:
+                raise
+            trouble = e
+    raise ApiError(f"The key can't open @{name} on Instagram yet. Give Money Hub access to it in step 3." + (f' Meta said: {trouble}' if trouble else ''))
 
 
-def pasted(tokens, wanted):
-    token = env('META_TOKEN', '')
+def find_page(token, brand, store):
+    name, trouble = handle(brand['facebook']), None
+    known = {v['id'] for v in load(os.path.join(store, 'social', f'facebook-{name}.json')).get('videos') or []}
+    pages = {}
+    for path in ('me/accounts', 'me/assigned_pages'):
+        rows, problem = listed(token, path, 'id,name,username,link')
+        trouble = trouble or problem
+        pages.update({x['id']: x for x in rows})
+    for ident, x in pages.items():
+        if name in (ident, handle(x.get('username'))) or re.search(rf'(?:/|id=){re.escape(name)}(?:$|[/?&])', x.get('link') or ''):
+            return ident
+    for ident in pages if known else ():
+        own = call(GRAPH + ident + '?' + q(fields='access_token', access_token=token)).get('access_token') or token
+        if known & {r['id'] for r in listed(own, ident + '/video_reels', 'id')[0]}:
+            return ident
+    seen = ', '.join(sorted(x.get('name') or i for i, x in pages.items()))
+    raise ApiError(f"The key can't open the {brand['name']} Facebook Page yet. " + (f'It opens {seen}.' if seen else 'Give Money Hub access to it in step 3.') + (f' Meta said: {trouble}' if trouble and not seen else ''))
+
+
+def from_key(tokens, brands, store):
+    token, said = env('META_TOKEN', ''), {}
     mark = hashlib.sha256(token.encode()).hexdigest()[:12]
     tokens = [t for t in tokens if t.get('by') != 'key' or token and t['made'] == mark]
-    left = wanted - {handle(t['handle']) for t in tokens if t['platform'] == 'instagram'}
-    if token and left:
-        found = shared(token)
-        tokens += [{'platform': 'instagram', 'handle': h, 'id': str(found[h]), 'token': token, 'by': 'key', 'made': mark} for h in sorted(left) if h in found]
-        for h in sorted(left - set(found)):
-            print(f"::warning::META_TOKEN doesn't reach @{h}. It reaches {', '.join('@' + x for x in sorted(found)) or 'no Instagram account'}.")
-    return tokens
+    have = {(t['platform'], handle(t['handle'])) for t in tokens}
+    for b in brands if token else ():
+        for platform, find in (('instagram', lambda: find_instagram(token, b)), ('facebook', lambda: find_page(token, b, store))):
+            name = handle(b.get(platform))
+            if not name:
+                continue
+            try:
+                if (platform, name) not in have:
+                    tokens.append({'platform': platform, 'handle': name, 'id': find(), 'token': token, 'by': 'key', 'made': mark})
+                    print(f'{platform} {name}: the key works')
+                said[f'{platform}:{name}'] = None
+            except (ApiError, KeyError, ValueError, TypeError) as e:
+                said[f'{platform}:{name}'] = explain(e, {'by': 'key'})
+                print(f"::warning::{platform} {name}: {said[f'{platform}:{name}']}")
+    return tokens, said
 
 
 def who(username, name, avatar, followers, uploads, ident, videos):
@@ -919,7 +943,10 @@ def texts(store, brands, key):
 
 
 def explain(e, tok=None):
-    again = 'Connect this account again. ' if (tok or {}).get('by') else 'Reconnect this account in Channel Hub. '
+    ours = (tok or {}).get('by') == 'key'
+    again = 'Meta no longer accepts the key. Make a new one in step 4 and save it again. ' if ours else 'Reconnect this account in Channel Hub. '
+    if ours and getattr(e, 'denied', False):
+        return clean(f'The key is missing a permission. Make a new one in step 4 with all of them ticked, and save it again. Meta said: {e}', 400)
     return (again if getattr(e, 'auth', False) else '') + clean(e if isinstance(e, ApiError) else f'{type(e).__name__}: {e}')
 
 
@@ -937,8 +964,7 @@ def main():
     if len(sys.argv) != 2:
         sys.exit('usage: social.py path/to/store')
     store = sys.argv[1]
-    setup = load(env('BRANDS_FILE', 'brands.json'))
-    brands = setup.get('brands') or []
+    brands = load(env('BRANDS_FILE', 'brands.json')).get('brands') or []
     index_path, box_path = (os.path.join(store, n) for n in ('social.json', 'private.bin'))
     vault_path, was = env('VAULT_FILE', os.path.join(store, os.pardir, 'vault', 'tokens')), None
     previous = {(a['platform'], a['handle']): a for a in load(index_path).get('accounts') or []}
@@ -961,14 +987,7 @@ def main():
                 mine['quick'].update(t['quick'])
             if not mine and t.get('by'):
                 tokens.append(t)
-    if key:
-        wanted = {handle(b.get('instagram')) for b in brands} - {''} - {handle(t['handle']) for t in tokens if t['platform'] == 'instagram' and not t.get('by')}
-        tokens = [t for t in tokens if not t.get('by') or handle(t['handle']) in wanted]
-        for step in (lambda: handed(secret, tokens, wanted), lambda: pasted(tokens, wanted)):
-            try:
-                tokens = step()
-            except (ApiError, KeyError, ValueError, TypeError, OSError) as e:
-                print(f'::warning::Looking for a new sign-in: {clean(e)}')
+    tokens, said = from_key(tokens, brands, store) if key else (tokens, {})
     private, body = {'v': 1, 'accounts': {}}, None
     try:
         body = read_box(box_path, key)
@@ -990,6 +1009,9 @@ def main():
             continue
         P = private['accounts'].setdefault(f'{platform}:{name}', {})
         P.setdefault('posts', {})
+        if P.get('made', tok.get('made')) != tok.get('made'):
+            P.pop('skip', None)
+        P['made'] = tok.get('made')
         entry = {'platform': platform, 'handle': name}
         try:
             if platform == 'youtube':
@@ -1030,9 +1052,7 @@ def main():
             except ValueError:
                 before = b''
             write(raw_path, lock(key, before + b''.join(json.dumps(x, ensure_ascii=False, separators=(',', ':')).encode() + b'\n' for x in RAW)))
-    write(index_path, {'v': 1, 'updated': NOW, 'locked': bool(key), 'brands': brands, 'accounts': list(accounts.values())})
-    if key and setup.get('meta'):
-        write(os.path.join(store, 'connect.json'), {'v': 1, 'repo': env('GITHUB_REPOSITORY', ''), **setup['meta'], 'key': connect.b64(connect.pair(secret)[1]), 'accounts': [{'platform': 'instagram', 'handle': handle(b['instagram']), 'brand': b['name']} for b in brands if b.get('instagram')]})
+    write(index_path, {'v': 1, 'updated': NOW, 'locked': bool(key), 'brands': brands, 'accounts': list(accounts.values()), **({'key': said} if said else {})})
 
 
 if __name__ == '__main__':

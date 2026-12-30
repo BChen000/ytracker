@@ -32,18 +32,15 @@ Money Hub goes from Social media to a brand to a video. Each level adds up every
 
 Sign-ins live in the `HUB_TOKENS` repository secret, which Channel Hub writes for you. Refreshed sign-ins are kept encrypted in the Actions cache, never in a branch or a log.
 
-## Connecting Instagram
+## Connecting Instagram and Facebook
 
-Open [Connect Instagram](https://bchen000.github.io/ytracker/connect.html) and follow its three steps. You sign in with Facebook, press Allow, then press Create on GitHub.
+Both come from one key made in Meta's business settings. [Connect Instagram and Facebook](https://bchen000.github.io/ytracker/connect.html) has the steps and shows whether the key works.
 
-1. `connect.html` sends you to the Meta app named under `meta` in `brands.json` and gets a read-only sign-in back.
-2. It checks that the sign-in is for the account in `brands.json`, then locks it for the recorder (P-256, AES-256, HMAC). Only a holder of the `HUB_TOKENS` secret can open it.
-3. GitHub opens with the locked text in a new issue. Once you press Create, `connect.yml` checks it, answers in the issue and closes it.
-4. The next `record.yml` run finds that issue, keeps the sign-in with the others and starts recording. If the kept copy is ever lost, it reads the issue again. So leave the issue there.
+The key belongs to a system user called Money Hub, never expires, and lives in the `META_TOKEN` repository secret. Each run looks for the Instagram accounts and Pages named in `brands.json`. It checks the name of the Instagram account, and the ID, link or a known Reel of the Page, before it records anything. Meta may list no Instagram accounts when the app and the account share a business portfolio, so `instagram_id` names the account to try.
 
-Only issues from people with access to this repository count. To disconnect, delete the issue and remove the app under Business settings, Integrations, on Meta.
+To add another account later, put it in the same portfolio, assign it to Money Hub, and add its name to `brands.json`. The key stays the same.
 
-If the page ever fails, put a token from the Meta app in a repository secret called `META_TOKEN`. The recorder finds the accounts it reaches by itself.
+Facebook's normal sign-in screen isn't used, because it is switched off for this Meta app.
 
 ## Data
 
