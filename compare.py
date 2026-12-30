@@ -222,7 +222,7 @@ def main():
     store = sys.argv[1]
     brands = load('brands.json', {}).get('brands') or []
     mine = load('links.json', {})
-    fixed, notes = mine.get('links') or [], mine.get('notes') or {}
+    fixed, notes = (mine.get('links') or []) + (load(os.path.join(store, 'posted.json'), {}).get('links') or []), mine.get('notes') or {}
     path = os.path.join(store, 'content.json')
     old = load(path, {}).get('items') or []
     posts = gather(store, brands, notes)

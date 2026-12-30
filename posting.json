@@ -1,0 +1,7 @@
+{
+  "on": true,
+  "auto": false,
+  "late_hours": 12,
+  "tries": 3,
+  "per_day": {"youtube": 20, "instagram": 25, "facebook": 25}
+}
