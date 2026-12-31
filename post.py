@@ -509,6 +509,9 @@ def may(token):
     return None
 
 
+BOXES = {'instagram': ('instagram_basic', 'instagram_manage_insights', 'instagram_content_publish'), 'facebook': ('pages_show_list', 'pages_read_engagement', 'read_insights', 'pages_manage_posts')}
+
+
 def status(folder):
     brands, seen, keyed = load('brands.json').get('brands') or [], load(os.path.join(folder, 'social.json')), bool(env('META_TOKEN', ''))
     given, kept, rows = may(env('META_TOKEN', '')) if keyed else set(), signs(), []
@@ -517,10 +520,11 @@ def status(folder):
         if not mine:
             continue
         last, wrong = max(a.get('updated') or 0 for a in mine), next((a['error'] for a in mine if a.get('error')), None)
-        numbers = [-1, 'Stopped', clean(wrong, 160)] if wrong else [0, 'By hand', 'last on ' + clock(last)[4:].split(',')[0]] if any(a.get('once') for a in mine) else [1, 'By itself', 'every 10 minutes, last at ' + clock(last).split(', ')[1]]
-        need = {'instagram': 'instagram_content_publish', 'facebook': 'pages_manage_posts'}.get(p)
+        *read, need = BOXES.get(p, (None,))
+        lacks = [b for b in read if keyed and given is not None and b not in given]
+        numbers = [-1, f'The key needs {lacks[0]}', ''] if len(lacks) == 1 else [-1, f'The key needs {len(lacks)} more boxes', ', '.join(lacks)] if lacks else [-1, 'Stopped', clean(wrong.split(' Meta said:')[0], 160)] if wrong else [0, 'By hand', 'last on ' + clock(last)[4:].split(',')[0]] if any(a.get('once') for a in mine) else [1, 'By itself', 'every 10 minutes, last at ' + clock(last).split(', ')[1]]
         ready = [b['name'] for b in brands if b.get(p) and (b[p] in kept if p == 'youtube' else need in (given or ()) and (seen.get('key') or {}).get(f'{p}:{handle(b[p])}', '-') is None)]
-        posting = [1, 'By itself', ', '.join(ready)] if ready else [0, 'Not tried yet', ''] if need and keyed and (given is None or need in given) else [-1, "The key can't post yet", 'tick the two posting boxes'] if need and keyed else [0, 'Waits for the Meta key', ''] if need else {'youtube': [0, 'Waits for a sign-in', ''], 'tiktok': [0, 'In batches', 'scheduled through Chrome']}.get(p, [0, 'Not set up', ''])
+        posting = [1, 'By itself', ', '.join(ready)] if ready else [0, 'Not tried yet', ''] if need and keyed and (given is None or need in given) else [-1, 'The key needs ' + need, ''] if need and keyed else [0, 'Waits for the Meta key', ''] if need else {'youtube': [0, 'Waits for a sign-in', ''], 'tiktok': [0, 'In batches', 'scheduled through Chrome']}.get(p, [0, 'Not set up', ''])
         rows.append({'p': p, 'name': name, 'numbers': numbers, 'posting': posting, 'fix': bool(need and (numbers[0] < 1 or posting[0] < 1))})
     posts = [{'p': p, 'brand': i['plan']['brand'], 'title': i['plan']['title'], 'link': x.get('link'), 't': x.get('t') or when(x['at']), 'state': x.get('state') or ('waiting' if i['plan'].get('go') or RULES['auto'] else 'asked')} for i in queue() for p, x in i['plan']['posts'].items()]
     shown = {'posted': ('posted',), 'waiting': ('waiting', 'posting', 'asked'), 'failed': ('failed', 'late')}

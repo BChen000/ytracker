@@ -942,11 +942,15 @@ def texts(store, brands, key):
         print(f'{len(todo)} YouTube descriptions read')
 
 
+BOXES = ('instagram_basic', 'instagram_manage_insights', 'instagram_content_publish', 'pages_show_list', 'pages_read_engagement', 'pages_manage_posts', 'read_insights', 'business_management')
+
+
 def explain(e, tok=None):
     ours = (tok or {}).get('by') == 'key'
     again = 'Meta no longer accepts the key. Make a new one in step 4 and save it again. ' if ours else 'Reconnect this account in Channel Hub. '
     if ours and getattr(e, 'denied', False):
-        return clean(f'The key is missing a permission. Make a new one in step 4 with all of them ticked, and save it again. Meta said: {e}', 400)
+        lacks = [b for b in BOXES if re.search(rf'\b{b}\b', str(e))]
+        return f"The key is missing {' and '.join(lacks)}. Make a new one in step 4 with every box ticked." if lacks else clean(f'The key is missing a permission. Make a new one in step 4 with every box ticked. Meta said: {e}', 400)
     return (again if getattr(e, 'auth', False) else '') + clean(e if isinstance(e, ApiError) else f'{type(e).__name__}: {e}')
 
 

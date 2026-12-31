@@ -90,7 +90,7 @@ ol.steps > li + li::before { top: 18px; }
         </li>
         <li>
           <h2>Make the key</h2>
-          <p>Press <strong>Generate token</strong>. Pick the app Money Hub and the expiry <strong>Never</strong>. Tick the permissions below and skip any that aren't in the list. Then generate it and copy it. Meta shows it only once.</p>
+          <p>Press <strong>Generate token</strong>. Pick the app Money Hub and the expiry <strong>Never</strong>. Tick every permission below, then generate it and copy it. Meta shows it only once.</p>
           <ul>
             <li>instagram_basic</li>
             <li>instagram_manage_insights</li>
@@ -101,10 +101,12 @@ ol.steps > li + li::before { top: 18px; }
             <li>instagram_content_publish, to post by itself</li>
             <li>pages_manage_posts, to post by itself</li>
           </ul>
+          <p>If one isn't in the list, add it to the app first. Press <strong>Customize</strong> at Manage everything on your Page, open <strong>Permissions and features</strong>, and press <strong>Add</strong> next to it.</p>
+          <a class="btn" target="_blank" rel="noopener" href="https://developers.facebook.com/apps/1971482640927867/use_cases/">App permissions</a>
         </li>
         <li>
           <h2>Save it on GitHub</h2>
-          <p>Name it <button class="copy" type="button">META_TOKEN</button>, paste the key under Secret, and press <strong>Add secret</strong>. This page shows within about 10 minutes whether it works.</p>
+          <p>Name it <button class="copy" type="button">META_TOKEN</button>, paste the key under Secret, and press <strong>Add secret</strong>. If it's already there, press the pencil next to it and paste the new key. This page shows within about 10 minutes whether it works.</p>
           <a class="btn" target="_blank" rel="noopener" href="https://github.com/BChen000/ytracker/settings/secrets/actions/new">New GitHub secret</a>
         </li>
       </ol>
