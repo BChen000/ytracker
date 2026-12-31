@@ -4,7 +4,11 @@ What works right now is on the [Status page](https://bchen000.github.io/ytracker
 
 ## December 31, 2026
 
-- Instagram updates by itself, and Marble Pop can post Reels there by itself.
+- [Posts](https://bchen000.github.io/ytracker/posts.html): drop videos in, see the YouTube, Instagram, Facebook and TikTok versions side by side, drag them around the week, and see what's where.
+- New look: one big number, a clean chart, your channels side by side, and your videos as pictures. The table is one press away.
+- Money Hub opens about four times faster on a phone.
+- YouTube videos line up with their Instagram, Facebook and TikTok versions by caption, not only by title.
+- Instagram and Facebook update by themselves, and Marble Pop can post Reels on both by itself.
 - Status names the exact box a Meta key is missing.
 
 ## December 30, 2026
@@ -18,7 +22,7 @@ What works right now is on the [Status page](https://bchen000.github.io/ytracker
 ## December 29, 2026
 
 - Facebook and X are in Money Hub, next to YouTube, Instagram and TikTok.
-- Money Hub is drawn flat instead of in 3D. A colored cable means the account updates by itself.
+- Money Hub is drawn flat instead of in 3D.
 
 ## December 25, 2026
 

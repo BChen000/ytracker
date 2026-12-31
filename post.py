@@ -180,9 +180,18 @@ def words(plan):
     for p in ORDER:
         x = plan['posts'].get(p)
         if x:
-            state = {'posted': 'posted ' + (x.get('link') or ''), 'failed': 'failed: ' + (x.get('why') or ''), 'late': 'skipped, too late', 'posting': 'being posted', 'by hand': 'by hand', 'cancelled': 'cancelled'}.get(x.get('state'), 'waiting' if plan.get('go') or RULES['auto'] else 'needs your yes')
+            state = {'posted': 'posted ' + (x.get('link') or ''), 'failed': 'failed: ' + (x.get('why') or ''), 'late': 'skipped, too late', 'posting': 'being posted', 'by hand': 'by hand', 'cancelled': 'cancelled'}.get(x.get('state'), 'still uploading' if plan.get('loading') else 'waiting' if plan.get('go') or RULES['auto'] else 'needs your yes')
             lines.append(f"- {NAMES[p]}: {clock(when(x['at']))}, {state}".rstrip(', '))
     return '\n'.join(lines) + '\n\n```json\n' + json.dumps(plan, ensure_ascii=False, indent=1) + '\n```\n'
+
+
+def read(body):
+    found = re.search(r'```json\n(.*?)\n```', (body or '').replace('\r\n', '\n'), re.S)
+    if not found:
+        return None
+    plan = json.loads(found[1])
+    plan['posts'], plan['title'], plan['brand']
+    return plan
 
 
 def queue():
@@ -190,12 +199,11 @@ def queue():
     for page in range(1, 6):
         rows = hub(f'repos/{REPO}/releases?per_page=100&page={page}')
         for r in rows:
-            found = re.search(r'```json\n(.*?)\n```', (r.get('body') or '').replace('\r\n', '\n'), re.S)
-            if r.get('draft') and str(r.get('tag_name')).startswith('post-') and found:
+            if r.get('draft') and str(r.get('tag_name')).startswith('post-'):
                 try:
-                    plan = json.loads(found[1])
-                    plan['posts'], plan['title'], plan['brand']
-                    out.append({'id': r['id'], 'tag': r['tag_name'], 'files': {a['name']: a for a in r.get('assets') or []}, 'plan': plan})
+                    plan = read(r.get('body'))
+                    if plan:
+                        out.append({'id': r['id'], 'tag': r['tag_name'], 'files': {a['name']: a for a in r.get('assets') or []}, 'plan': plan})
                 except (ValueError, KeyError, TypeError):
                     print(f"::warning::The plan in {r.get('name')} can't be read, so it was left alone.")
         if len(rows) < 100:
@@ -203,8 +211,34 @@ def queue():
     return sorted(out, key=lambda x: min((when(p['at']) for p in x['plan']['posts'].values()), default=0))
 
 
-def keep(item):
+def renew(item, mine=None):
+    fresh = read(hub(f"repos/{REPO}/releases/{item['id']}").get('body'))
+    if not fresh:
+        return
+    plan = item['plan']
+    for p, x in fresh['posts'].items():
+        if p != mine:
+            have = plan['posts'].setdefault(p, {})
+            have.clear()
+            have.update(x)
+    for k in [k for k in plan if k not in fresh]:
+        del plan[k]
+    plan.update({k: v for k, v in fresh.items() if k != 'posts'})
+
+
+def keep(item, mine=None):
+    if mine:
+        try:
+            renew(item, mine)
+        except (ApiError, ValueError, KeyError, TypeError):
+            pass
     hub(f"repos/{REPO}/releases/{item['id']}", 'PATCH', {'body': words(item['plan']), 'draft': True})
+
+
+def due(plan, x):
+    if plan.get('loading') or not (plan.get('go') or RULES['auto']) or x.get('state') in DONE:
+        return False
+    return x.get('state') == 'posting' or when(x['at']) <= NOW
 
 
 def todo(items):
@@ -216,13 +250,11 @@ def todo(items):
     if not RULES['on']:
         return out
     for i in items:
-        if not (i['plan'].get('go') or RULES['auto']):
-            continue
         for p in ORDER:
             x = i['plan']['posts'].get(p)
-            if not x or x.get('state') in DONE or p not in SENDERS:
+            if not x or p not in SENDERS or not due(i['plan'], x):
                 continue
-            if x.get('state') != 'posting' and (when(x['at']) > NOW or p in used or sent[p] >= RULES['per_day'].get(p, 25)):
+            if x.get('state') != 'posting' and (p in used or sent[p] >= RULES['per_day'].get(p, 25)):
                 continue
             out.append((i, p, x))
             used.add(p)
@@ -233,13 +265,18 @@ def clip(name):
     return send(f'{API}repos/{REPO}/contents/{name}?ref=clips', None, {'Authorization': 'Bearer ' + env('GH_TOKEN', ''), 'Accept': 'application/vnd.github.raw+json', 'User-Agent': 'ytracker'})[2]
 
 
+def pieces(f):
+    return [f"{f['at']}.{k}" for k in range(f['parts'])] if f.get('parts') else [f['at']]
+
+
 def fetch(item, name):
     sealed = (item['plan'].get('files') or {}).get(name)
     if sealed:
         path = os.path.join(env('RUNNER_TEMP', '/tmp'), sealed['sha'][:20] + '.mp4')
         if not os.path.exists(path):
             with open(path + '.clip', 'wb') as f:
-                f.write(clip(sealed['at']))
+                for n in pieces(sealed):
+                    f.write(clip(n))
             unseal(path + '.clip', path + '.open', sealed)
             os.replace(path + '.open', path)
             os.remove(path + '.clip')
@@ -459,7 +496,15 @@ def run():
     for item, p, x in todo(queue()):
         plan = item['plan']
         label = f"{NAMES[p]}: {plan['title'][:60]}"
-        save = lambda: keep(item)
+        save = lambda: keep(item, p)
+        try:
+            renew(item)
+        except (ApiError, ValueError, KeyError, TypeError) as e:
+            print(f"::warning::{label} waits for the next run, because GitHub didn't answer: {plain(e)}")
+            continue
+        if not due(plan, x):
+            print(f'{label} was changed on the Posts page, so it was left alone.')
+            continue
         if x.get('state') != 'posting' and NOW - when(x['at']) > RULES['late_hours'] * HOUR:
             x['state'] = 'late'
             save()
@@ -490,7 +535,7 @@ def run():
 def links(path):
     out = []
     for i in queue():
-        ids = []
+        ids = [i['plan']['with']] if i['plan'].get('with') else []
         for p, x in i['plan']['posts'].items():
             if x.get('state') in ('posted', 'by hand') and x.get('link'):
                 code = re.search(r'/(?:reel|p)/([\w-]+)', x['link']) if p == 'instagram' else None
@@ -526,7 +571,7 @@ def status(folder):
         ready = [b['name'] for b in brands if b.get(p) and (b[p] in kept if p == 'youtube' else need in (given or ()) and (seen.get('key') or {}).get(f'{p}:{handle(b[p])}', '-') is None)]
         posting = [1, 'By itself', ', '.join(ready)] if ready else [0, 'Not tried yet', ''] if need and keyed and (given is None or need in given) else [-1, 'The key needs ' + need, ''] if need and keyed else [0, 'Waits for the Meta key', ''] if need else {'youtube': [0, 'Waits for a sign-in', ''], 'tiktok': [0, 'In batches', 'scheduled through Chrome']}.get(p, [0, 'Not set up', ''])
         rows.append({'p': p, 'name': name, 'numbers': numbers, 'posting': posting, 'fix': bool(need and (numbers[0] < 1 or posting[0] < 1))})
-    posts = [{'p': p, 'brand': i['plan']['brand'], 'title': i['plan']['title'], 'link': x.get('link'), 't': x.get('t') or when(x['at']), 'state': x.get('state') or ('waiting' if i['plan'].get('go') or RULES['auto'] else 'asked')} for i in queue() for p, x in i['plan']['posts'].items()]
+    posts = [{'p': p, 'brand': i['plan']['brand'], 'title': i['plan']['title'], 'link': x.get('link'), 't': x.get('t') or when(x['at']), 'state': x.get('state') or ('waiting' if i['plan'].get('go') or RULES['auto'] else 'asked')} for i in queue() if not i['plan'].get('loading') for p, x in i['plan']['posts'].items()]
     shown = {'posted': ('posted',), 'waiting': ('waiting', 'posting', 'asked'), 'failed': ('failed', 'late')}
     out = {'v': 1, 't': NOW, 'on': RULES['on'], 'rows': rows, **{k: sorted(({n: x[n] for n in ('p', 'brand', 't', 'state') + (('title', 'link') if k == 'posted' else ())} for x in posts if x['state'] in w), key=lambda x: x['t'] * (1 if k == 'waiting' else -1))[:30] for k, w in shown.items()}}
     write(os.path.join(folder, 'status.json'), out)
@@ -638,7 +683,7 @@ def take():
                 order = load(path + '.json')
                 have = items.get(order['tag'])
                 if order['do'] == 'add' and not have:
-                    r = hub(f'repos/{REPO}/releases', 'POST', {'tag_name': order['tag'], 'name': order['plan']['title'][:80], 'body': words(order['plan']), 'draft': True})
+                    r = hub(f'repos/{REPO}/releases', 'POST', {'tag_name': order['tag'], 'name': order['plan']['title'][:80], 'body': words(order['plan']), 'draft': True, 'target_commitish': 'data'})
                     items[order['tag']] = {'id': r['id'], 'tag': order['tag'], 'files': {}, 'plan': order['plan']}
                 elif order['do'] == 'change' and have:
                     merge(have['plan'], order['plan'])
@@ -655,7 +700,8 @@ def take():
                 print(f'::warning::An order has to wait for the next run: {plain(e)}')
                 continue
             seen.add(n)
-    needed = {f['at'] for i in items.values() if any(x.get('state') not in DONE for x in i['plan']['posts'].values()) for f in (i['plan'].get('files') or {}).values()}
+    wanted = lambda x: x.get('state') not in DONE or x.get('state') in ('failed', 'late') and NOW - when(x['at']) < 7 * DAY
+    needed = {n for i in items.values() if any(wanted(x) for x in i['plan']['posts'].values()) for f in (i['plan'].get('files') or {}).values() for n in pieces(f)}
     rewrite(lambda old, now: {n: h for n, h in now.items() if n not in seen and (n in needed or n.startswith('order-') or old != tip)})
 
 

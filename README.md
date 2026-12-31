@@ -2,7 +2,7 @@
 
 Records YouTube every 10 minutes, and TikTok, Instagram, Facebook Reels and X once they are connected. It runs in GitHub Actions with no AI. Everything is free except X, which stays off until you add credits. Snapchat has no open way to read its numbers. It shows up in Money Hub once a brand has a `snapchat` name in `brands.json`.
 
-Pages: [YouTube live](https://bchen000.github.io/ytracker/), [Money Hub](https://bchen000.github.io/ytracker/hub.html) and its [Status](https://bchen000.github.io/ytracker/hub.html#/status).
+Pages: [YouTube live](https://bchen000.github.io/ytracker/), [Money Hub](https://bchen000.github.io/ytracker/hub.html), [Posts](https://bchen000.github.io/ytracker/posts.html) and [Status](https://bchen000.github.io/ytracker/hub.html#/status).
 
 ## Right now
 
@@ -12,7 +12,7 @@ This picture is redrawn on every run. [What changed](CHANGES.md) lists every upd
 
 ## Money Hub
 
-Money Hub goes from Social media to a brand to a video. Each level adds up every platform, lists its videos, and can be narrowed to one platform. Every view has its own link:
+Money Hub opens on every channel together, then goes to one channel, then to one video. Each level adds up every platform. Point at the chart to read any moment. Every view has its own link:
 
 - `hub.html#/social/marble-pop` is a brand on all platforms
 - `hub.html#/social/marble-pop/instagram` is that brand on Instagram only
@@ -26,8 +26,9 @@ Money Hub goes from Social media to a brand to a video. Each level adds up every
 1. `record.py` reads public YouTube counts.
 2. `social.py` reads the connected accounts through their official APIs. It checks the account name before saving anything.
 3. `compare.py` matches the same video across platforms and freezes its numbers at 1h, 6h, 24h, 72h, 7d, 14d and 30d. It makes no web requests.
-4. `post.py` takes in new clips, starts the uploader when one is due, and writes `status.json` and `status.svg`: what updates and posts by itself, what went out and how many clips wait. Titles of clips that aren't out yet stay in the private drafts.
-5. `file-raw.sh` moves finished days of raw answers to the `raw` branch.
+4. `hub.py` writes `hub.json`, one small file with everything the first screen of Money Hub needs.
+5. `post.py` takes in new clips, starts the uploader when one is due, and writes `status.json` and `status.svg`: what updates and posts by itself, what went out and how many clips wait. Titles of clips that aren't out yet stay in the private drafts.
+6. `file-raw.sh` moves finished days of raw answers to the `raw` branch.
 
 ## Settings
 
@@ -51,14 +52,23 @@ To add another account later, put it in the same portfolio, assign it to the sys
 
 Facebook's normal sign-in screen isn't used, because it is switched off for this Meta app.
 
+## Posts
+
+[Posts](https://bchen000.github.io/ytracker/posts.html) is where clips are scheduled. Drop videos on the page, on a day, on a free time, or on one platform's version. Each video shows its YouTube, Instagram, Facebook and TikTok versions side by side. Each version can have its own caption, time, cover and video file. Drag a waiting video to another time, or open it to change, approve, cancel or retry it. The table below the week shows what's where, and a plus sign marks a platform that's missing a video.
+
+Each browser connects once with a GitHub key that only reaches this repository (Contents and Actions, read and write). It stays in that browser. The page locks a video before it leaves the computer, sends it to the `clips` branch in parts, and saves the plan as a draft release.
+
+TikTok only lets approved apps post, so its version is by hand. The page copies the caption and opens TikTok.
+
 ## Posting by itself
 
-`post.py` posts queued clips at their set times, with no computer of yours on. Each queued clip has a draft release in this repository, which only people with access can see. It holds the plan: which platforms, when, and with what words. The video itself waits on the `clips` branch, locked so only the uploader can open it (P-256, AES-256, HMAC). You can also drop a video file straight into the draft. Every 10 minutes `record.yml` checks for something due and starts `post.yml`.
+`post.py` posts queued clips at their set times, with no computer of yours on. Each queued clip has a draft release in this repository, which only people with access can see. It holds the plan: which platforms, when, and with what words, plus a small picture. The video itself waits on the `clips` branch, locked so only the uploader can open it (P-256, AES-256, HMAC). You can also drop a video file straight into the draft. Every 10 minutes `record.yml` checks for something due and starts `post.yml`.
 
 - **Yes first:** a plan is only posted once it says `"go": true`. Setting `"auto": true` in `posting.json` posts every plan without asking. `"on": false` stops everything.
 - **Limits:** one clip per platform per run, and at most `per_day` in 24 hours. A clip more than `late_hours` late is skipped.
+- **Last-minute changes:** the draft is read again right before each post, so a change on the Posts page counts until the post starts.
 - **No doubles:** the draft is marked before each post goes out. If an answer gets lost, the next run looks on the platform first.
-- **Trouble:** a post that fails says why in its draft, and GitHub emails you.
+- **Trouble:** a post that fails says why on the Posts page, and GitHub emails you. Its clip is kept for 7 days, so you can try again.
 
 Instagram and Facebook use `META_TOKEN`, which needs `instagram_content_publish` and `pages_manage_posts` for this. YouTube needs `YT_OAUTH_CLIENT_ID` and `YT_OAUTH_CLIENT_SECRET` (a Google client of the type TVs and Limited Input devices). Then `signin.yml` runs once per channel. It writes a code into the draft called YouTube sign-in, and you type that at google.com/device. TikTok hides posts from unapproved apps, so it isn't posted from here.
 
@@ -74,6 +84,7 @@ On the `data` branch:
 | `social/*.json` | Public counts and view history for the other platforms |
 | `marks.json` | Same-age snapshots. Once a real reading is saved, it never changes |
 | `content.json` | Permanent ID of each video and its post on every platform |
+| `hub.json` | Totals and thinned history of every account, for the first screen of Money Hub |
 | `compare.json` | Each video with every version of it and their same-age numbers, which the page reads |
 | `private.bin` | Watch time, retention, audience and earnings, encrypted because this repository is public |
 | `raw/*.bin` | Every raw answer, encrypted the same way |
