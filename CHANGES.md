@@ -2,6 +2,11 @@
 
 What works right now is on the [Status page](https://bchen000.github.io/ytracker/hub.html#/status).
 
+## December 31, 2026
+
+- Instagram updates by itself, and Marble Pop can post Reels there by itself.
+- Status names the exact box a Meta key is missing.
+
 ## December 30, 2026
 
 - YouTube: Marble Pop can post Shorts by itself. The other channels need one code each.
