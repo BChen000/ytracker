@@ -124,7 +124,7 @@ function words(plan) {
   return [plan.title, '', ...PS.filter(p => plan.posts[p]).map(p => line([p, plan.posts[p]]))].join('\n') + '\n\n```json\n' + JSON.stringify(plan, null, 1) + '\n```\n';
 }
 const planOf = body => { const m = (body || '').replace(/\r\n/g, '\n').match(/```json\n([\s\S]*?)\n```/); if (!m) return null; try { const p = JSON.parse(m[1]); return p.posts && p.brand ? p : null; } catch { return null; } };
-async function change(d, edit) { const plan = planOf((await git('/releases/' + d.id)).body); if (!plan) throw new Bad(1, "This post can't be read any more."); edit(plan); await git('/releases/' + d.id, 'PATCH', { body: words(plan), draft: true }); d.plan = plan; paint(); }
+async function change(d, edit) { const plan = planOf((await git('/releases/' + d.id)).body); if (!plan) throw new Bad(1, "This post can't be read any more."); edit(plan); await git('/releases/' + d.id, 'PATCH', { tag_name: d.tag, body: words(plan), draft: true }); d.plan = plan; paint(); }
 const open9 = x => !x.state, eachOpen = (plan, f) => { for (const [p, x] of Object.entries(plan.posts)) if (open9(x)) f(x, p); };
 const start = () => git('/actions/workflows/post.yml/dispatches', 'POST', { ref: 'main' }).then(() => true, () => false);
 
@@ -132,7 +132,7 @@ async function get(path, blank) { const r = await fetch(BASE + path + '?t=' + Ma
 async function numbers() { const [social, compare, status, queue] = await Promise.all([get('social.json', null), get('compare.json', null), get('status.json', null), get('queue.json', null)]); if (social) D.brands = social.brands; if (compare) D.items = compare.items; if (status) D.status = status; if (queue) D.lock = queue.key; D.loaded = !!compare; }
 async function drafts() {
   if (!token) { D.drafts = []; return; } const out = [];
-  for (let page = 1; page < 4; page++) { const rows = await git(`/releases?per_page=100&page=${page}`); for (const r of rows) if (r.draft && String(r.tag_name).startsWith('post-')) { const plan = planOf(r.body); if (plan) out.push({ id: r.id, tag: r.tag_name, made: +new Date(r.created_at), plan }); } if (rows.length < 100) break; }
+  for (let page = 1; page < 4; page++) { const rows = await git(`/releases?per_page=100&page=${page}`); for (const r of rows) if (r.draft) { const plan = planOf(r.body); if (plan) out.push({ id: r.id, tag: String(r.tag_name).startsWith('post-') ? r.tag_name : 'post-' + r.id, made: +new Date(r.created_at), plan }); } if (rows.length < 100) break; }
   D.drafts = out;
 }
 const ready = () => { const out = {}; for (const r of D.status?.rows || []) if (r.posting[0] > 0 && r.posting[2]) for (const b of r.posting[2].split(', ')) (out[b] ||= []).push(r.p); return out; }, has = (brand, p) => !!D.brands.find(b => b.name === brand)?.[p], auto = (brand, p) => ready()[brand]?.includes(p);
@@ -223,8 +223,8 @@ async function send(c, now, show) {
   const size = [...use.values()].reduce((n, f) => n + f.size, 0) || 1; let sealedAt = 0;
   for (const [n, f] of use) { const s = await seal(f), at = `${s.sha.slice(0, 12)}${random(4)}.clip`, parts = Math.ceil(s.sealed.length / PART); files[n] = { at, sha: s.sha, size: f.size, ...(parts > 1 ? { parts } : {}) }; for (let k = 0; k < parts; k++) upload.push([parts > 1 ? `${at}.${k}` : at, s.sealed.subarray(k * PART, (k + 1) * PART)]); }
   const plan = { brand: c.brand, title, go: true, posts, files, ...(c.with ? { with: c.with } : {}), ...(c.thumb ? { thumb: c.thumb } : {}) }, r = await git('/releases', 'POST', { tag_name: tag, name: title.slice(0, 80), body: words({ ...plan, go: false, loading: true }), draft: true, target_commitish: 'data' });
-  try { const tree = []; for (const [path, bytes] of upload) { tree.push({ path, mode: '100644', type: 'blob', sha: await blob(bytes, u => show(Math.min(.99, (sealedAt + u * bytes.length) / size))) }); sealedAt += bytes.length; } await shelve(tree); await git('/releases/' + r.id, 'PATCH', { body: words(plan), draft: true }); }
-  catch (e) { const gone = structuredClone(plan); for (const x of Object.values(gone.posts)) x.state = 'cancelled'; git('/releases/' + r.id, 'PATCH', { body: words({ ...gone, go: false }), draft: true }).catch(() => {}); throw e; }
+  try { const tree = []; for (const [path, bytes] of upload) { tree.push({ path, mode: '100644', type: 'blob', sha: await blob(bytes, u => show(Math.min(.99, (sealedAt + u * bytes.length) / size))) }); sealedAt += bytes.length; } await shelve(tree); await git('/releases/' + r.id, 'PATCH', { tag_name: tag, body: words(plan), draft: true }); }
+  catch (e) { const gone = structuredClone(plan); for (const x of Object.values(gone.posts)) x.state = 'cancelled'; git('/releases/' + r.id, 'PATCH', { tag_name: tag, body: words({ ...gone, go: false }), draft: true }).catch(() => {}); throw e; }
   D.drafts.unshift({ id: r.id, tag, made: Date.now(), plan }); return Math.min(...AUTO.filter(p => posts[p]).map(p => +new Date(posts[p].at)));
 }
 
