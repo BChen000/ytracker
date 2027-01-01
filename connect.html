@@ -7,11 +7,11 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'; img-src data:; connect-src 'self'; form-action 'none'; base-uri 'none'">
 <title>Connect Instagram and Facebook</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23121415'/%3E%3Cpath d='M7 20h5v5H7z' fill='%232f8dff'/%3E%3Cpath d='M14 14h5v11h-5z' fill='%23ff5fa2'/%3E%3Cpath d='M21 7h5v18h-5z' fill='%23ffae00'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23000'/%3E%3Cpath d='M6 23l7-7 5 4 8-11' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <style>
-@font-face { font-family: Archivo; src: url(archivo.woff2) format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
-:root { color-scheme: light; --page: #e4e6e5; --lift: #eff1f0; --ink: #000; --soft: rgba(0,0,0,.64); --rule: rgba(0,0,0,.2); --good: #00642c; --bad: #a5200f; --focus: #2466bd; --instagram: #d23f7a; --facebook: #8f3fd6; --unit: #121415; --pad: #2a2e30; --wire: #a7acac; }
-@media (prefers-color-scheme: dark) { :root { color-scheme: dark; --page: #000; --lift: #17191a; --ink: #fff; --soft: rgba(255,255,255,.68); --rule: rgba(255,255,255,.26); --good: #2bd46b; --bad: #ff7c60; --focus: #3987e5; --instagram: #d55181; --facebook: #b07bf2; --unit: #1b1e20; --pad: #33383b; --wire: #4b5053; } }
+@font-face { font-family: Archivo; src: url(archivo.woff2) format('woff2'); font-weight: 300 720; font-stretch: 100% 114%; font-display: swap; }
+:root { color-scheme: light; --page: #fff; --lift: #f5f5f4; --ink: #000; --soft: rgba(0,0,0,.58); --rule: rgba(0,0,0,.16); --good: #00642c; --bad: #a5200f; --focus: #2466bd; --instagram: #d23f7a; --facebook: #8f3fd6; }
+@media (prefers-color-scheme: dark) { :root { color-scheme: dark; --page: #000; --lift: #17191a; --ink: #fff; --soft: rgba(255,255,255,.68); --rule: rgba(255,255,255,.22); --good: #2bd46b; --bad: #ff7c60; --focus: #3987e5; --instagram: #d55181; --facebook: #b07bf2; } }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { background: var(--page); color: var(--ink); font: 400 15px/1.5 Archivo, "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing: antialiased; }
@@ -19,20 +19,20 @@ body { margin: 0; }
 a { color: inherit; }
 button { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 3px; }
-.wrap { max-width: 1040px; margin: 0 auto; padding: 20px 30px 90px; }
+.wrap { max-width: 1300px; margin: 0 auto; padding: 20px 30px 90px; }
 .crumbs { display: flex; margin: 0; padding: 0; list-style: none; font-size: 14px; font-weight: 500; }
 .crumbs li + li::before { content: "/"; color: var(--soft); margin: 0 9px; font-weight: 400; }
 .crumbs a { color: var(--soft); text-decoration: none; }
 .crumbs a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
-.sides { display: grid; grid-template-columns: minmax(0, 540px) minmax(0, 1fr); gap: 0 70px; align-items: start; padding-top: 44px; }
+main { max-width: 600px; padding-top: 60px; }
 h1 { font-size: 38px; line-height: 1.08; font-weight: 640; font-stretch: 108%; letter-spacing: -.02em; margin: 0 0 10px; text-wrap: balance; }
 h2 { font-size: 17px; line-height: 1.3; font-weight: 640; margin: 0 0 4px; }
 p { margin: 0 0 12px; color: var(--soft); }
 #intro { font-size: 16px; margin-bottom: 26px; }
 ul.state { margin: 0 0 34px; padding: 0; list-style: none; border-top: 1px solid var(--rule); }
 ul.state li { display: grid; grid-template-columns: 24px 96px 1fr; padding: 10px 0; border-bottom: 1px solid var(--rule); align-items: baseline; }
-ul.state i { width: 13px; height: 13px; border-radius: 50%; border: 3px solid var(--rule); align-self: start; margin-top: 5px; }
-ul.state .on i { border-color: var(--c); background: var(--c); }
+ul.state i { width: 10px; height: 10px; border-radius: 50%; background: var(--rule); align-self: start; margin-top: 7px; }
+ul.state .on i { background: var(--c); }
 ul.state b { font-weight: 640; }
 ul.state span { color: var(--soft); overflow-wrap: anywhere; }
 ul.state .on span { color: var(--good); }
@@ -47,23 +47,16 @@ ol.steps > li + li::before { top: 18px; }
 .steps strong { color: var(--ink); font-weight: 600; }
 .copy { background: var(--lift); border: 1px solid var(--rule); border-radius: 4px; padding: 1px 8px; font-size: 14px; font-weight: 600; color: var(--ink); cursor: copy; }
 .copy:hover { border-color: var(--ink); }
-.btn { display: inline-block; background: var(--ink); color: var(--page); border-radius: 4px; padding: 10px 18px; font-weight: 600; text-decoration: none; }
+.btn { display: inline-block; background: var(--ink); color: var(--page); border-radius: 6px; padding: 10px 18px; font-weight: 600; text-decoration: none; }
 .btn:hover { opacity: .84; }
 .btn + .btn { margin-left: 8px; }
-#art { width: 100%; height: auto; display: block; }
-.wire { fill: none; stroke: var(--wire); stroke-width: 6; stroke-linecap: round; }
-.end { fill: var(--wire); }
-.instagram.on .wire { stroke: var(--instagram); } .instagram.on .end { fill: var(--instagram); }
-.facebook.on .wire { stroke: var(--facebook); } .facebook.on .end { fill: var(--facebook); }
-.names { font-size: 14px; font-weight: 640; fill: var(--ink); }
-@media (max-width: 860px) { .wrap { padding: 16px 18px 60px; } .sides { grid-template-columns: 1fr; padding-top: 26px; } #art { max-width: 360px; margin: 0 auto 22px; order: -1; } h1 { font-size: 32px; } }
+@media (max-width: 860px) { .wrap { padding: 16px 18px 60px; } main { padding-top: 30px; } h1 { font-size: 32px; } }
 </style>
 </head>
 <body>
 <div class="wrap">
   <nav aria-label="Where you are"><ol class="crumbs"><li><a href="hub.html">Money Hub</a></li><li><span aria-current="page">Connect Instagram and Facebook</span></li></ol></nav>
-  <main class="sides">
-    <div>
+  <main>
       <h1>Connect Instagram and Facebook</h1>
       <p id="intro">You make one key on Meta and save it on GitHub. After that both update by themselves every 10 minutes, and the key doesn't expire.</p>
       <ul class="state" id="state"></ul>
@@ -110,38 +103,26 @@ ol.steps > li + li::before { top: 18px; }
           <a class="btn" target="_blank" rel="noopener" href="https://github.com/BChen000/ytracker/settings/secrets/actions/new">New GitHub secret</a>
         </li>
       </ol>
-    </div>
-    <svg id="art" viewBox="0 0 400 380" aria-hidden="true"></svg>
   </main>
 </div>
 <script type="module">
 const $ = id => document.getElementById(id), NAMES = { instagram: 'Instagram', facebook: 'Facebook' };
 const when = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
-function draw(live) {
-  const lamp = (x, y, lit, color) => `<rect x="${x}" y="${y}" width="9" height="9" rx="2.5" fill="${lit ? color : 'var(--pad)'}"/>`;
-  const unit = (x, y, s, bars, color) => { const step = (s - 24) / 8, out = [`<rect x="${x}" y="${y}" width="${s}" height="${s}" rx="${s * .1}" fill="var(--unit)"/>`]; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) out.push(lamp(x + 12 + i * step + (step - 9) / 2, y + 12 + (7 - j) * step + (step - 9) / 2, j < bars[i], color)); return out.join(''); };
-  const cable = (p, y0, y1) => `<g class="${p}${live[p] ? ' on' : ''}"><path class="wire" d="M156 ${y0}C206 ${y0} 196 ${y1} 246 ${y1}"/><rect class="end" x="140" y="${y0 - 7}" width="18" height="14" rx="4"/><rect class="end" x="230" y="${y1 - 7}" width="18" height="14" rx="4"/></g>`;
-  $('art').innerHTML = cable('instagram', 88, 152) + cable('facebook', 270, 206) + unit(20, 26, 124, [2, 3, 2, 5, 3, 4, 6, 4], '#ff5fa2') + unit(20, 208, 124, [1, 2, 1, 3, 2, 2, 4, 3], '#b069ff') + unit(244, 109, 140, [3, 4, 4, 6, 5, 6, 8, 7], '#d8ffe4') + '<text class="names" x="82" y="172" text-anchor="middle">Instagram</text><text class="names" x="82" y="354" text-anchor="middle">Facebook</text><text class="names" x="314" y="271" text-anchor="middle">Money Hub</text>';
-}
-
 function show(social) {
-  const live = {}, rows = [];
+  const rows = [];
   for (const brand of social?.brands || []) for (const p of ['instagram', 'facebook']) if (brand[p]) {
     const handle = brand[p].toLowerCase().replace('@', ''), a = social.accounts.find(x => x.platform === p && x.handle === handle) || {}, key = social.key?.[p + ':' + handle], on = a.private && !a.error;
-    live[p] = live[p] || on;
     const row = document.createElement('li'), dot = document.createElement('i'), name = document.createElement('b'), text = document.createElement('span');
     row.className = on ? 'on' : key || a.error ? 'bad' : ''; row.style.setProperty('--c', `var(--${p})`);
     name.textContent = NAMES[p]; text.textContent = on ? 'Connected, updated ' + when(a.updated) : key || a.error || (social.key ? 'The key is here. Checking it.' : 'Not connected yet');
     row.append(dot, name, text); rows.push(row);
   }
   $('state').replaceChildren(...rows);
-  draw(live);
 }
 
 async function load() { try { const r = await fetch('social.json?t=' + Math.floor(Date.now() / 6e4)); if (r.ok) show(await r.json()); } catch {} }
 for (const b of document.querySelectorAll('.copy')) { const text = b.textContent; b.title = 'Copy'; b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; setTimeout(() => { b.textContent = text; }, 1200); } catch {} }); }
-draw({});
 load();
 setInterval(() => { if (!document.hidden) load(); }, 6e4);
 </script>

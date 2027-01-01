@@ -100,6 +100,11 @@ def words(text):
     return {w for w in re.findall(r"[\wäöüéèê]+", text.replace("'", '')) if len(w) > 1 and w not in drop}
 
 
+def alike(a, b):
+    lines = [[words(p['title'])] + ([words(p['text'])] if p['p'] == 'youtube' and p.get('text') else []) for p in (a, b)]
+    return max(len(x & y) / (len(x | y) or 1) for x in lines[0] for y in lines[1])
+
+
 def code(platform, v):
     if platform == 'instagram':
         m = re.search(r'/(?:reel|p|tv)/([\w-]+)', v.get('url') or '')
@@ -177,13 +182,13 @@ def link(posts, old, fixed):
             continue
         g = None
         if p['p'] != 'youtube':
-            mine, best = words(p['title']), []
+            best = []
             for i, c in enumerate(groups):
                 mates = [posts[k] for k in c['keys'] if k in posts]
                 if not mates or mates[0]['brand'] != p['brand']:
                     continue
                 again = any(m['p'] == p['p'] for m in mates)
-                score = (.6 if again else 1) * max(len(mine & words(m['title'])) / (len(mine | words(m['title'])) or 1) for m in mates)
+                score = (.6 if again else 1) * max(alike(p, m) for m in mates)
                 best.append((score, i))
             best.sort(reverse=True)
             if best and best[0][0] >= .5 and (len(best) == 1 or best[0][0] >= 1.4 * best[1][0]):
@@ -193,6 +198,22 @@ def link(posts, old, fixed):
                 owner[key] = best[0][1]
         if g is None:
             join([key], 'alone')
+    tubes = [g for g in groups if g['how'] != 'you' and g['keys'] and all(k.startswith('youtube:') for k in g['keys']) and g['keys'][0] in posts]
+    for g in groups:
+        here = [posts[k] for k in g['keys'] if k in posts]
+        if g['how'] == 'you' or not here or any(k.startswith('youtube:') for k in g['keys']):
+            continue
+        best = []
+        for c in tubes:
+            y = posts[c['keys'][0]]
+            if c['keys'] and len(c['keys']) == 1 and y['brand'] == here[0]['brand']:
+                best.append((max(alike(p, y) for p in here), -min(abs((p['t'] or 0) - (y['t'] or 0)) for p in here), id(c), c))
+        best.sort(reverse=True)
+        near = len(best) > 1 and best[1][0] >= .8 and best[0][1] > -3 * 24 * HOUR and best[1][1] < 3 * best[0][1]
+        if best and best[0][0] >= .8 and (len(best) == 1 or best[0][0] >= 1.4 * best[1][0] or near):
+            c = best[0][3]
+            c['keys'], c['how'], g['keys'] = c['keys'] + g['keys'], 'title', []
+    groups = [g for g in groups if g['keys']]
     for g in groups:
         g['id'] = g['id'] or next((ids[k] for k in g['keys'] if k in ids), None) or 'v' + hashlib.sha1(sorted(g['keys'], key=lambda k: (not k.startswith('youtube:'), k))[0].encode()).hexdigest()[:9]
     return groups
