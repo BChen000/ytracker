@@ -194,16 +194,21 @@ def read(body):
     return plan
 
 
+def label(r):
+    tag = str(r.get('tag_name') or '')
+    return tag if tag.startswith('post-') else f"post-{r['id']}"
+
+
 def queue():
     out = []
     for page in range(1, 6):
         rows = hub(f'repos/{REPO}/releases?per_page=100&page={page}')
         for r in rows:
-            if r.get('draft') and str(r.get('tag_name')).startswith('post-'):
+            if r.get('draft'):
                 try:
                     plan = read(r.get('body'))
                     if plan:
-                        out.append({'id': r['id'], 'tag': r['tag_name'], 'files': {a['name']: a for a in r.get('assets') or []}, 'plan': plan})
+                        out.append({'id': r['id'], 'tag': label(r), 'files': {a['name']: a for a in r.get('assets') or []}, 'plan': plan})
                 except (ValueError, KeyError, TypeError):
                     print(f"::warning::The plan in {r.get('name')} can't be read, so it was left alone.")
         if len(rows) < 100:
@@ -232,7 +237,7 @@ def keep(item, mine=None):
             renew(item, mine)
         except (ApiError, ValueError, KeyError, TypeError):
             pass
-    hub(f"repos/{REPO}/releases/{item['id']}", 'PATCH', {'body': words(item['plan']), 'draft': True})
+    hub(f"repos/{REPO}/releases/{item['id']}", 'PATCH', {'tag_name': item['tag'], 'body': words(item['plan']), 'draft': True})
 
 
 def due(plan, x):
