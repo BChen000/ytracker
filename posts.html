@@ -143,7 +143,7 @@ function videos() {
   const out = [], by = new Map();
   for (const i of D.items) {
     const posts = {}, yt = i.posts.find(p => p.p === 'youtube'); for (const p of PS) { const same = i.posts.filter(q => q.p === p); if (same.length) { const last = same.reduce((a, b) => b.t > a.t ? b : a); posts[p] = { s: 'posted', n: sum(same.map(q => q.n[0])), u: last.u, t: last.t, title: p === 'youtube' ? last.title : '', text: last.text || (p === 'youtube' ? '' : last.title) }; } }
-    const v = { key: i.id, brand: i.brand, title: name((yt || i.posts[0]).title) || 'Untitled', posts, pics: [picOf(i.thumb), yt && `https://i.ytimg.com/vi/${yt.id}/frame0.jpg`] }; out.push(v); for (const q of i.posts) { by.set(q.p + ':' + q.k, v); by.set(q.p + ':' + q.id, v); }
+    const v = { key: i.id, brand: i.brand, title: name((yt || i.posts[0]).title) || 'Untitled', posts, pics: [yt && `https://i.ytimg.com/vi/${yt.id}/hqdefault.jpg`, picOf(i.thumb)] }; out.push(v); for (const q of i.posts) { by.set(q.p + ':' + q.k, v); by.set(q.p + ':' + q.id, v); }
   }
   for (const d of D.drafts) {
     const plan = d.plan, ids = Object.entries(plan.posts).flatMap(([p, x]) => x.link ? [`${p}:${x.id}`, p === 'instagram' ? 'instagram:' + (x.link.match(/\/(?:reel|p)\/([\w-]+)/)?.[1] || '') : ''] : []).concat(plan.with || []), active = Object.entries(plan.posts).filter(([, x]) => x.state !== 'cancelled'); if (!active.length) continue;
